@@ -3,6 +3,7 @@ import { useStore } from '../../store/index.js';
 import {
   LayoutDashboard,
   Receipt,
+  ArrowLeftRight,
   Zap,
   BookOpen,
   Boxes,
@@ -38,7 +39,7 @@ export default function Sidebar({ isOpen, onClose, onOpenFirmSwitcher }) {
           id: 'dashboard',
           label: 'Executive Dashboard',
           shortcut: '3',
-          icon: <LayoutDashboard size={16} strokeWidth={1.75} />,
+          icon: <LayoutDashboard size={16} strokeWidth={1.5} />,
           isActive: mode === 'business' && bizTab === 'dash',
           onClick: () => {
             setMode('business');
@@ -54,7 +55,7 @@ export default function Sidebar({ isOpen, onClose, onOpenFirmSwitcher }) {
           id: 'pos-billing',
           label: 'Billing Counter',
           shortcut: '1',
-          icon: <Zap size={16} strokeWidth={1.75} />,
+          icon: <Zap size={16} strokeWidth={1.5} />,
           isActive: mode === 'invoice' && tab === 'create',
           onClick: () => {
             setMode('invoice');
@@ -65,11 +66,21 @@ export default function Sidebar({ isOpen, onClose, onOpenFirmSwitcher }) {
           id: 'sales-invoices',
           label: 'Sales Bills History',
           shortcut: '2',
-          icon: <Receipt size={16} strokeWidth={1.75} />,
+          icon: <Receipt size={16} strokeWidth={1.5} />,
           isActive: mode === 'invoice' && tab === 'list',
           onClick: () => {
             setMode('invoice');
             patch({ tab: 'list' });
+          }
+        },
+        {
+          id: 'transactions',
+          label: 'Transactions',
+          icon: <ArrowLeftRight size={16} strokeWidth={1.5} />,
+          isActive: mode === 'business' && bizTab === 'txn',
+          onClick: () => {
+            setMode('business');
+            patch({ bizTab: 'txn' });
           }
         }
       ]
@@ -81,7 +92,7 @@ export default function Sidebar({ isOpen, onClose, onOpenFirmSwitcher }) {
           id: 'khata-customers',
           label: 'Customer Khata',
           shortcut: '4',
-          icon: <BookOpen size={16} strokeWidth={1.75} />,
+          icon: <BookOpen size={16} strokeWidth={1.5} />,
           isActive: mode === 'business' && bizTab === 'money',
           onClick: () => {
             setMode('business');
@@ -92,7 +103,7 @@ export default function Sidebar({ isOpen, onClose, onOpenFirmSwitcher }) {
           id: 'khata-vendors',
           label: 'Supplier Khata',
           shortcut: '5',
-          icon: <ShoppingBag size={16} strokeWidth={1.75} />,
+          icon: <ShoppingBag size={16} strokeWidth={1.5} />,
           isActive: mode === 'business' && bizTab === 'po',
           onClick: () => {
             setMode('business');
@@ -108,7 +119,7 @@ export default function Sidebar({ isOpen, onClose, onOpenFirmSwitcher }) {
           id: 'inventory-items',
           label: 'Item Catalog & Stock',
           shortcut: '6',
-          icon: <Boxes size={16} strokeWidth={1.75} />,
+          icon: <Boxes size={16} strokeWidth={1.5} />,
           isActive: mode === 'inventory' && invTab !== 'godowns',
           onClick: () => {
             setMode('inventory');
@@ -118,7 +129,7 @@ export default function Sidebar({ isOpen, onClose, onOpenFirmSwitcher }) {
         {
           id: 'godowns',
           label: 'Godowns & Warehouses',
-          icon: <Warehouse size={16} strokeWidth={1.75} />,
+          icon: <Warehouse size={16} strokeWidth={1.5} />,
           isActive: mode === 'inventory' && invTab === 'godowns',
           onClick: () => {
             setMode('inventory');
@@ -133,7 +144,7 @@ export default function Sidebar({ isOpen, onClose, onOpenFirmSwitcher }) {
         {
           id: 'expenses',
           label: 'Store Expenses',
-          icon: <CreditCard size={16} strokeWidth={1.75} />,
+          icon: <CreditCard size={16} strokeWidth={1.5} />,
           isActive: mode === 'business' && bizTab === 'payroll',
           onClick: () => {
             setMode('business');
@@ -143,7 +154,7 @@ export default function Sidebar({ isOpen, onClose, onOpenFirmSwitcher }) {
         {
           id: 'personal-expenses',
           label: 'Personal Expenses',
-          icon: <Home size={16} strokeWidth={1.75} />,
+          icon: <Home size={16} strokeWidth={1.5} />,
           isActive: mode === 'business' && bizTab === 'personal',
           onClick: () => {
             setMode('business');
@@ -154,7 +165,7 @@ export default function Sidebar({ isOpen, onClose, onOpenFirmSwitcher }) {
           id: 'gst-compliance',
           label: 'GST Tax Reports',
           shortcut: '7',
-          icon: <FileSpreadsheet size={16} strokeWidth={1.75} />,
+          icon: <FileSpreadsheet size={16} strokeWidth={1.5} />,
           isActive: mode === 'gst',
           onClick: () => {
             setMode('gst');
@@ -163,7 +174,7 @@ export default function Sidebar({ isOpen, onClose, onOpenFirmSwitcher }) {
         {
           id: 'pnl-statement',
           label: 'Profit & Loss',
-          icon: <TrendingUp size={16} strokeWidth={1.75} />,
+          icon: <TrendingUp size={16} strokeWidth={1.5} />,
           isActive: mode === 'business' && bizTab === 'reports',
           onClick: () => {
             setMode('business');
@@ -174,7 +185,7 @@ export default function Sidebar({ isOpen, onClose, onOpenFirmSwitcher }) {
           id: 'general-ledger',
           label: 'Day Book & Ledger',
           shortcut: '8',
-          icon: <Scale size={16} strokeWidth={1.75} />,
+          icon: <Scale size={16} strokeWidth={1.5} />,
           isActive: mode === 'accounts',
           onClick: () => {
             setMode('accounts');
@@ -189,7 +200,7 @@ export default function Sidebar({ isOpen, onClose, onOpenFirmSwitcher }) {
           id: 'my-business-hub',
           label: 'My Business Hub',
           shortcut: '9',
-          icon: <Building2 size={16} strokeWidth={1.75} />,
+          icon: <Building2 size={16} strokeWidth={1.5} />,
           isActive: mode === 'my-business',
           onClick: () => {
             setMode('my-business');

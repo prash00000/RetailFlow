@@ -128,6 +128,7 @@ export const GLOBAL_SHORTCUTS = [
   { keys: 'Alt 9', label: 'My Business Hub', category: 'Navigation' },
   { keys: 'Alt N', label: 'New Sales Bill', category: 'Quick Actions' },
   { keys: 'Alt P', label: 'Record Supplier Purchase Bill', category: 'Quick Actions' },
+  { keys: 'Alt X', label: 'Quick Export / Import Hub', category: 'Quick Actions' },
   { keys: 'Enter', label: 'Advance to next field / add line row', category: 'Forms & Tables' },
   { keys: 'Ctrl ↵', label: 'Save active bill or modal form', category: 'Forms & Tables' },
   { keys: '↑ / ↓', label: 'Move vertically across table rows or sidebar', category: 'Forms & Tables' },

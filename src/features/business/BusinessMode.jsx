@@ -16,7 +16,6 @@ import {
   ModalBody,
   ModalFooter,
   toast,
-  Tabs,
   Num
 } from '../../components/ui/index.jsx';
 import {
@@ -35,7 +34,6 @@ import {
   PlusCircle,
   Building2,
   Landmark,
-  Home,
   Trash2
 } from 'lucide-react';
 import ReceivePaymentModal from './ReceivePaymentModal.jsx';
@@ -44,16 +42,6 @@ import RecordPurchaseModal from './RecordPurchaseModal.jsx';
 import PayVendorModal from './PayVendorModal.jsx';
 import VendorKhataPassbookModal from './VendorKhataPassbookModal.jsx';
 import PersonalExpensesView from './PersonalExpensesView.jsx';
-
-const BIZ_TABS = [
-  ['dash', 'Dashboard', <Activity key="a" size={14} />],
-  ['money', 'Customer Khata', <BookOpen key="k" size={14} />],
-  ['po', 'Purchases & Suppliers', <ShoppingBag key="p" size={14} />],
-  ['reports', 'Profit & Loss', <TrendingUp key="t" size={14} />],
-  ['payroll', 'Store Expenses', <CreditCard key="c" size={14} />],
-  ['personal', 'Personal Expenses', <Home key="h" size={14} />],
-  ['txn', 'Transactions', <Receipt key="r" size={14} />]
-];
 
 const TAB_META = {
   dash: { title: 'Dashboard' },
@@ -446,7 +434,7 @@ export default function BusinessMode() {
                   inv.payment_method = 'credit';
                   patch({ invForm: inv, tab: 'create' });
                 }}
-                style={{ background: 'var(--red)', borderColor: 'var(--red)', color: '#fff', fontWeight: 700 }}
+                style={{ background: 'var(--red)', borderColor: 'var(--red)', color: '#fff' }}
               >
                 New Credit Bill
               </Btn>
@@ -458,7 +446,7 @@ export default function BusinessMode() {
                   setModalCustId(null);
                   setReceivePaymentOpen(true);
                 }}
-                style={{ background: 'var(--grn)', borderColor: 'var(--grn)', color: '#fff', fontWeight: 700 }}
+                style={{ background: 'var(--grn)', borderColor: 'var(--grn)', color: '#fff' }}
               >
                 Receive Payment
               </Btn>
@@ -476,7 +464,7 @@ export default function BusinessMode() {
                   setModalVendorId(null);
                   setPurchaseModalOpen(true);
                 }}
-                style={{ background: 'var(--ylw)', borderColor: 'var(--ylw)', color: '#fff', fontWeight: 700 }}
+                style={{ background: 'var(--ylw)', borderColor: 'var(--ylw)', color: '#fff' }}
               >
                 Record Purchase Bill
               </Btn>
@@ -488,7 +476,7 @@ export default function BusinessMode() {
                   setModalVendorId(null);
                   setPayVendorOpen(true);
                 }}
-                style={{ background: 'var(--grn)', borderColor: 'var(--grn)', color: '#fff', fontWeight: 700 }}
+                style={{ background: 'var(--grn)', borderColor: 'var(--grn)', color: '#fff' }}
               >
                 Pay Vendor
               </Btn>
@@ -497,22 +485,19 @@ export default function BusinessMode() {
 
           {/* Expenses Actions */}
           {bizTab === 'payroll' && (
-            <Btn
-              v="pri"
-              sz="sm"
-              icon={<PlusCircle size={14} />}
-              onClick={() => setExpenseModalOpen(true)}
-              style={{ background: 'var(--red)', borderColor: 'var(--red)', color: '#fff', fontWeight: 700 }}
-            >
-              Record Expense
-            </Btn>
+            <>
+              <Btn
+                v="pri"
+                sz="sm"
+                icon={<PlusCircle size={14} />}
+                onClick={() => setExpenseModalOpen(true)}
+                style={{ background: 'var(--red)', borderColor: 'var(--red)', color: '#fff' }}
+              >
+                Record Expense
+              </Btn>
+            </>
           )}
         </div>
-      </div>
-
-      {/* Clean Horizontal Sub-Navigation */}
-      <div style={{ marginBottom: 16 }}>
-        <Tabs tabs={BIZ_TABS} active={bizTab} onChange={t => patch({ bizTab: t })} />
       </div>
 
       {/* ══════════════════════════════════════════════════════════
@@ -993,7 +978,7 @@ export default function BusinessMode() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {/* Customer Khata Metrics */}
             <div className="kpi-grid-3" style={{ marginBottom: 18 }}>
-              <div className="kpi-card kpi-card-red" style={{ minHeight: 148 }}>
+              <div className="kpi-card">
                 <div>
                   <div className="kpi-card-header">
                     <span className="kpi-card-label">Total Outstanding Credit</span>
@@ -1021,7 +1006,7 @@ export default function BusinessMode() {
                 </div>
               </div>
 
-              <div className="kpi-card kpi-card-acc" style={{ minHeight: 148 }}>
+              <div className="kpi-card">
                 <div>
                   <div className="kpi-card-header">
                     <span className="kpi-card-label">Debtor Accounts</span>
@@ -1061,7 +1046,7 @@ export default function BusinessMode() {
                 </div>
               </div>
 
-              <div className="kpi-card kpi-card-grn" style={{ minHeight: 148 }}>
+              <div className="kpi-card">
                 <div>
                   <div className="kpi-card-header">
                     <span className="kpi-card-label">Cleared Accounts</span>
@@ -1332,7 +1317,7 @@ export default function BusinessMode() {
               <div>
                 {/* Supplier Khata Metrics */}
                 <div className="kpi-grid-3" style={{ marginBottom: 18 }}>
-                  <div className="kpi-card kpi-card-ylw" style={{ minHeight: 148 }}>
+                  <div className="kpi-card">
                     <div>
                       <div className="kpi-card-header">
                         <span className="kpi-card-label">Total Payables (You Owe)</span>
@@ -1360,7 +1345,7 @@ export default function BusinessMode() {
                     </div>
                   </div>
 
-                  <div className="kpi-card kpi-card-acc" style={{ minHeight: 148 }}>
+                  <div className="kpi-card">
                     <div>
                       <div className="kpi-card-header">
                         <span className="kpi-card-label">Active Suppliers</span>
@@ -1400,7 +1385,7 @@ export default function BusinessMode() {
                     </div>
                   </div>
 
-                  <div className="kpi-card kpi-card-grn" style={{ minHeight: 148 }}>
+                  <div className="kpi-card">
                     <div>
                       <div className="kpi-card-header">
                         <span className="kpi-card-label">Cleared Suppliers</span>
@@ -1657,13 +1642,13 @@ export default function BusinessMode() {
           4. PROFIT & LOSS STATEMENT (bizTab === 'reports')
           ══════════════════════════════════════════════════════════ */}
       {bizTab === 'reports' && (
-        <Card refract>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
+        <Card flat>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <div>
-              <div style={{ fontWeight: 800, fontSize: 16 }}>Financial Performance Statement</div>
+              <div style={{ fontWeight: 600, fontSize: 16 }}>Financial Performance Statement</div>
               <div style={{ fontSize: 12, color: 'var(--tx2)', marginTop: 2 }}>Summary of revenue, procurement, and net profit</div>
             </div>
-            <span className="hero-pill">FY 2024–25</span>
+            <Badge v="default">FY 2024–25</Badge>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -1682,17 +1667,17 @@ export default function BusinessMode() {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  padding: isHeader ? '14px 10px' : '10px 10px',
-                  borderBottom: '1px solid var(--bor-subtle)',
+                  padding: isHeader ? '12px 12px' : '10px 12px',
+                  borderBottom: '1px solid var(--bor)',
                   background: isHeader ? 'var(--surf2)' : 'transparent',
                   borderRadius: isHeader ? 'var(--r-sm)' : 0,
                   margin: isHeader ? '4px 0' : 0,
                 }}
               >
-                <span style={{ color: isHeader ? 'var(--tx)' : 'var(--tx2)', fontSize: 13, fontWeight: isHeader ? 700 : 500 }}>
+                <span style={{ color: isHeader ? 'var(--tx)' : 'var(--tx2)', fontSize: 13, fontWeight: isHeader ? 600 : 400 }}>
                   {l}
                 </span>
-                <span style={{ fontWeight: 800, fontFamily: 'var(--ffm)', fontSize: isHeader ? 15 : 13, color: c }}>
+                <span style={{ fontWeight: 600, fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums', fontSize: isHeader ? 15 : 13, color: c }}>
                   {fmt(v)}
                 </span>
               </div>
@@ -1707,54 +1692,48 @@ export default function BusinessMode() {
       {bizTab === 'payroll' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {/* Summary Metric Cards for Store Overheads */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
-            <Card style={{ padding: '14px 16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--tx3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+          <div className="kpi-grid-3">
+            <Card style={{ padding: '16px 18px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--tx2)' }}>
                   Total Store Overheads
                 </span>
-                <div style={{ width: 28, height: 28, borderRadius: 8, background: 'rgba(239, 68, 68, 0.1)', color: 'var(--red)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <CreditCard size={15} />
-                </div>
+                <CreditCard size={15} strokeWidth={1.5} style={{ color: 'var(--tx3)' }} />
               </div>
-              <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--red)', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums' }}>
+              <div style={{ fontSize: 24, fontWeight: 600, color: 'var(--red)', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums' }}>
                 {fmt(tE)}
               </div>
-              <div style={{ fontSize: 11, color: 'var(--tx2)', marginTop: 4 }}>
+              <div style={{ fontSize: 12, color: 'var(--tx2)', marginTop: 6 }}>
                 {(rangeExpenses || []).length} expense vouchers in range
               </div>
             </Card>
 
-            <Card style={{ padding: '14px 16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--tx3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            <Card style={{ padding: '16px 18px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--tx2)' }}>
                   Cash Till Outflow
                 </span>
-                <div style={{ width: 28, height: 28, borderRadius: 8, background: 'rgba(16, 185, 129, 0.1)', color: 'var(--grn)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Wallet size={15} />
-                </div>
+                <Wallet size={15} strokeWidth={1.5} style={{ color: 'var(--tx3)' }} />
               </div>
-              <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--tx)', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums' }}>
+              <div style={{ fontSize: 24, fontWeight: 600, color: 'var(--tx)', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums' }}>
                 {fmt(cashExpenses)}
               </div>
-              <div style={{ fontSize: 11, color: 'var(--tx2)', marginTop: 4 }}>
+              <div style={{ fontSize: 12, color: 'var(--tx2)', marginTop: 6 }}>
                 Physical drawer cash outflow
               </div>
             </Card>
 
-            <Card style={{ padding: '14px 16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--tx3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            <Card style={{ padding: '16px 18px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--tx2)' }}>
                   Bank / UPI Outflow
                 </span>
-                <div style={{ width: 28, height: 28, borderRadius: 8, background: 'rgba(59, 130, 246, 0.1)', color: 'var(--blu)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Landmark size={15} />
-                </div>
+                <Landmark size={15} strokeWidth={1.5} style={{ color: 'var(--tx3)' }} />
               </div>
-              <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--blu)', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums' }}>
+              <div style={{ fontSize: 24, fontWeight: 600, color: 'var(--acc)', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums' }}>
                 {fmt(bankExpenses)}
               </div>
-              <div style={{ fontSize: 11, color: 'var(--tx2)', marginTop: 4 }}>
+              <div style={{ fontSize: 12, color: 'var(--tx2)', marginTop: 6 }}>
                 Store bank &amp; UPI outflow
               </div>
             </Card>
@@ -1763,7 +1742,7 @@ export default function BusinessMode() {
           <Card>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
               <div>
-                <div style={{ fontWeight: 800, fontSize: 16 }}>Store Operating Expenses</div>
+                <div style={{ fontWeight: 600, fontSize: 15 }}>Store Operating Expenses</div>
                 <div style={{ fontSize: 12, color: 'var(--tx2)', marginTop: 2 }}>Rent, utilities, staff salaries, logistics, and store overheads</div>
               </div>
               <Btn v="pri" sz="sm" icon={<Plus size={14} />} onClick={() => setExpenseModalOpen(true)}>
@@ -1825,18 +1804,18 @@ export default function BusinessMode() {
           ══════════════════════════════════════════════════════════ */}
       {bizTab === 'txn' && (
         <Card style={{ padding: 0, overflow: 'hidden' }}>
-          <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--bor)', fontWeight: 800, fontSize: 14 }}>
+          <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--bor)', fontWeight: 600, fontSize: 14 }}>
             Master Transaction Journal
           </div>
           <Table headers={['Ref #', 'Party Name', 'Type', 'Date', 'Payment Tender', 'Amount', 'Status']} fintech>
             {recentTransactions.map(item => (
               <TR key={item.id}>
-                <TD mono style={{ fontWeight: 700, color: 'var(--acc)' }}>{item.ref}</TD>
-                <TD style={{ fontWeight: 600 }}>{item.party}</TD>
-                <TD style={{ fontSize: 11.5, color: 'var(--tx2)' }}>{item.type}</TD>
+                <TD mono style={{ fontWeight: 600, color: 'var(--acc)' }}>{item.ref}</TD>
+                <TD style={{ fontWeight: 500 }}>{item.party}</TD>
+                <TD style={{ fontSize: 12, color: 'var(--tx2)' }}>{item.type}</TD>
                 <TD style={{ color: 'var(--tx2)', fontSize: 12 }}>{fmtDate(item.date)}</TD>
-                <TD style={{ textTransform: 'capitalize', fontSize: 11.5 }}>{item.method}</TD>
-                <TD right mono style={{ fontWeight: 800 }}>
+                <TD style={{ textTransform: 'capitalize', fontSize: 12 }}>{item.method}</TD>
+                <TD right mono style={{ fontWeight: 600 }}>
                   <div>{fmt(item.amount)}</div>
                   {item.due_amount > 0 && (
                     <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--red)', marginTop: 2 }}>
@@ -2015,7 +1994,7 @@ export default function BusinessMode() {
               <Btn v="ghost" sz="md" onClick={() => setExpenseModalOpen(false)}>
                 Cancel
               </Btn>
-              <Btn v="pri" sz="md" type="submit" style={{ fontWeight: 800, background: 'var(--red)', borderColor: 'var(--red)' }}>
+              <Btn v="pri" sz="md" type="submit" style={{ background: 'var(--red)', borderColor: 'var(--red)' }}>
                 Record Expense
               </Btn>
             </ModalFooter>

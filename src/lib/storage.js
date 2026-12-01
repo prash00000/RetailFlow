@@ -86,12 +86,12 @@ export const LS = {
   },
 };
 
-const DATA_FIELDS = [
+export const DATA_FIELDS = [
   'firm', 'customers', 'vendors', 'invoices', 'purchases', 'expenses', 'payments', 'payments_out',
   'inventory', 'inv_counters', 'inv_categories', 'credit_notes', 'audit_log',
   'opening_balances', 'purchase_orders', 'staff_roles', 'manual_journals',
   'bank_recon', 'accounts_chart', 'godowns', 'payroll', 'attendance', 'bank_accounts',
-  'personal_expenses', 'personal_budget', 'family_members',
+  'personal_expenses', 'personal_budget', 'family_members', 'personal_recurring',
 ];
 
 /**

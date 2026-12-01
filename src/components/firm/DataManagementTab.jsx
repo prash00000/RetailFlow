@@ -9,23 +9,14 @@ import {
 import {
   exportAllToXLSX,
   downloadSingleSheetXLSX,
-  parseSpreadsheetFile,
-  downloadImportTemplateXLSX
+  downloadStoreBackupFile
 } from '../../lib/xlsx-io.js';
 import {
   getSchedulerConfig,
   setSchedulerConfig,
   executeAutoExport
 } from '../../engine/autoExportScheduler.js';
-import {
-  detectCSVType,
-  importCustomersFromRows,
-  importSuppliersFromRows,
-  importInventoryFromRows,
-  importShopExpensesFromRows,
-  importPersonalExpensesFromRows,
-  importPurchasesFromRows
-} from '../../lib/csv-importer.js';
+import { SpreadsheetDropzone, SmartImportWorkspace } from './DataExchangeModal.jsx';
 import { handleLinearFormKeyDown } from '../../lib/keyboard.js';
 import {
   Clock,
@@ -33,7 +24,6 @@ import {
   RefreshCw,
   Download,
   AlertTriangle,
-  CheckCircle2,
   Trash2,
   Folder,
   Layers,
@@ -45,14 +35,13 @@ import {
   Receipt,
   Boxes,
   ShieldAlert,
-  Upload,
   UploadCloud,
-  Info
+  FileArchive
 } from 'lucide-react';
 
 export default function DataManagementTab({ onClose }) {
   const store = useStore();
-  const { resetStoreToBlank, patch, save, addPurchaseRecord, firm } = store;
+  const { resetStoreToBlank } = store;
 
   const [config, setConfig] = useState(() => getSchedulerConfig());
   const [defaultPath, setDefaultPath] = useState('');
@@ -61,17 +50,8 @@ export default function DataManagementTab({ onClose }) {
   const [resetConfirmText, setResetConfirmText] = useState('');
   const [isResetting, setIsResetting] = useState(false);
 
-  // Spreadsheet Import states (.xlsx, .xls, .csv)
-  const [importModalOpen, setImportModalOpen] = useState(false);
-  const [importFileName, setImportFileName] = useState('');
-  const [importSheets, setImportSheets] = useState({});
-  const [importSheetNames, setImportSheetNames] = useState([]);
-  const [selectedSheetName, setSelectedSheetName] = useState('');
-  const [importRows, setImportRows] = useState([]);
-  const [selectedImportType, setSelectedImportType] = useState('customers');
-  const [isImporting, setIsImporting] = useState(false);
-  const fileInputRef = useRef(null);
-  const importModalBodyRef = useRef(null);
+  // Unified Spreadsheet & Snapshot Import state
+  const [parsedImportFile, setParsedImportFile] = useState(null);
   const resetModalBodyRef = useRef(null);
 
   const isElectron = typeof window !== 'undefined' && Boolean(window.electronAPI?.isElectron);
@@ -139,90 +119,14 @@ export default function DataManagementTab({ onClose }) {
     toast(`Downloaded ${res.filename} (${res.sheetCount} Excel sheets)`, 'success');
   };
 
+  const handleDownloadBackup = () => {
+    const res = downloadStoreBackupFile(store.exportStoreSnapshot());
+    toast(`Downloaded complete backup: ${res.filename}`, 'success');
+  };
+
   const handleDownloadAllCSVs = () => {
     downloadAllCSVsSequentially(csvFiles);
     toast(`Downloading all ${csvFiles.length} dated CSV ledger sheets`, 'success');
-  };
-
-  const applySheetSelection = (sheetName, sheetsMap) => {
-    const rows = sheetsMap[sheetName] || [];
-    setSelectedSheetName(sheetName);
-    setImportRows(rows);
-    if (rows.length >= 1) {
-      const detected = detectCSVType(rows[0]);
-      setSelectedImportType(detected === 'generic' ? 'inventory' : detected);
-    }
-  };
-
-  const handleFileSelect = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    try {
-      const parsed = await parseSpreadsheetFile(file);
-      if (!parsed.primaryRows || parsed.primaryRows.length < 2) {
-        toast('Spreadsheet must contain a header row and at least one data row', 'error');
-        return;
-      }
-
-      const initialSheet = parsed.sheetNames.find(n => (parsed.sheets[n] || []).length >= 2) || parsed.sheetNames[0];
-      setImportFileName(file.name);
-      setImportSheets(parsed.sheets);
-      setImportSheetNames(parsed.sheetNames);
-      applySheetSelection(initialSheet, parsed.sheets);
-      setImportModalOpen(true);
-      toast(`Parsed ${parsed.primaryRows.length - 1} rows from ${file.name}`, 'info');
-    } catch (err) {
-      toast(`Failed to parse spreadsheet: ${err.message}`, 'error');
-    } finally {
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
-
-  const handleCommitImport = async () => {
-    if (!importRows || importRows.length < 2) return;
-    setIsImporting(true);
-
-    try {
-      let resultCount = 0;
-      const current = useStore.getState();
-
-      if (selectedImportType === 'customers') {
-        const res = importCustomersFromRows(importRows, current.customers || []);
-        patch({ customers: res.items });
-        resultCount = res.count;
-      } else if (selectedImportType === 'suppliers') {
-        const res = importSuppliersFromRows(importRows, current.vendors || []);
-        patch({ vendors: res.items });
-        resultCount = res.count;
-      } else if (selectedImportType === 'inventory') {
-        const res = importInventoryFromRows(importRows, current.inventory || []);
-        patch({ inventory: res.items });
-        resultCount = res.count;
-      } else if (selectedImportType === 'purchases') {
-        const res = await importPurchasesFromRows(importRows, addPurchaseRecord, firm);
-        resultCount = res.count;
-      } else if (selectedImportType === 'shop_expenses') {
-        const res = importShopExpensesFromRows(importRows, current.expenses || []);
-        patch({ expenses: res.items });
-        resultCount = res.count;
-      } else if (selectedImportType === 'personal_expenses') {
-        const res = importPersonalExpensesFromRows(importRows, current.personal_expenses || [], current.family_members || []);
-        patch({ personal_expenses: res.items });
-        resultCount = res.count;
-      } else {
-        throw new Error('Unsupported import entity type');
-      }
-
-      await save();
-      toast(`Imported ${resultCount} ${selectedImportType === 'purchases' ? 'purchase bills' : 'records'}`, 'success');
-      setImportModalOpen(false);
-      setImportRows([]);
-    } catch (err) {
-      toast(`Import failed: ${err.message}`, 'error');
-    } finally {
-      setIsImporting(false);
-    }
   };
 
   const handleConfirmReset = async () => {
@@ -261,15 +165,6 @@ export default function DataManagementTab({ onClose }) {
       default: return <FileSpreadsheet {...props} />;
     }
   };
-
-  const templateTypes = [
-    ['inventory', 'Inventory Stock'],
-    ['purchases', 'Purchase Bills'],
-    ['customers', 'Customers Khata'],
-    ['suppliers', 'Suppliers Khata'],
-    ['shop_expenses', 'Store Expenses'],
-    ['personal_expenses', 'Personal Expenses']
-  ];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -458,7 +353,16 @@ export default function DataManagementTab({ onClose }) {
               style={{ fontSize: 12, padding: '6px 12px', gap: 6, fontWeight: 600 }}
             >
               <Download size={14} strokeWidth={1.75} />
-              <span>Download Full Excel (.xlsx)</span>
+              <span>Full Excel (.xlsx)</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleDownloadBackup}
+              style={{ fontSize: 12, padding: '6px 12px', gap: 6, fontWeight: 500 }}
+            >
+              <FileArchive size={14} strokeWidth={1.75} style={{ color: 'var(--grn)' }} />
+              <span>Full Backup (.rfbackup)</span>
             </button>
             <button
               type="button"
@@ -540,81 +444,57 @@ export default function DataManagementTab({ onClose }) {
         </div>
       </div>
 
-      {/* Card 3: Import Excel / CSV */}
+      {/* Card 3: Smart Drag-and-Drop Import & Restore */}
       <div
         style={{
           padding: 16,
           background: 'var(--surf2)',
           border: '1px solid var(--bor)',
-          borderRadius: 'var(--r-sm)'
+          borderRadius: 'var(--r-sm)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 12
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 8,
-                background: 'var(--gnb)',
-                color: 'var(--grn)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <UploadCloud size={16} strokeWidth={1.75} />
-            </div>
-            <div>
-              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--tx)' }}>
-                Import Data from Excel or CSV
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--tx2)' }}>
-                Upload .xlsx, .xls, or .csv to bulk import Customers, Suppliers, Inventory, Purchase Bills, or Expenses
-              </div>
-            </div>
-          </div>
-
-          <label
-            className="btn btn-secondary btn-sm"
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div
             style={{
-              fontSize: 12,
-              padding: '6px 12px',
-              gap: 6,
-              fontWeight: 500,
-              cursor: 'pointer',
-              color: 'var(--tx)'
+              width: 32,
+              height: 32,
+              borderRadius: 8,
+              background: 'var(--gnb)',
+              color: 'var(--grn)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0
             }}
           >
-            <Upload size={14} strokeWidth={1.75} style={{ color: 'var(--grn)' }} />
-            <span>Select Excel / CSV File</span>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".xlsx,.xls,.csv,.txt"
-              onChange={handleFileSelect}
-              style={{ display: 'none' }}
-            />
-          </label>
+            <UploadCloud size={16} strokeWidth={1.75} />
+          </div>
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--tx)' }}>
+              Smart Import &amp; Backup Restore
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--tx2)' }}>
+              Drop any Excel workbook, Tally/vendor CSV, or <code>.rfbackup</code> snapshot with column mapping &amp; duplicate protection
+            </div>
+          </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--tx2)', marginTop: 4 }}>
-          <span style={{ fontWeight: 500 }}>Download template:</span>
-          {templateTypes.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                const name = downloadImportTemplateXLSX(key);
-                toast(`Downloaded ${name}`, 'success');
-              }}
-              style={{ fontSize: 11, padding: '3px 8px', height: 24, border: '1px solid var(--bor-subtle)', background: 'var(--surf)' }}
-            >
-              {label} (.xlsx)
-            </button>
-          ))}
-        </div>
+        <SpreadsheetDropzone
+          compact
+          defaultEntity="customers"
+          onFileParsed={(parsed) => {
+            setParsedImportFile(parsed);
+            toast(
+              parsed.format === 'backup'
+                ? `Loaded backup for ${parsed.summary.firmName}`
+                : `Parsed ${parsed.filename} (${parsed.sheetNames?.length || 1} sheet)`,
+              'info'
+            );
+          }}
+        />
       </div>
 
       {/* Card 4: Danger Zone */}
@@ -656,133 +536,25 @@ export default function DataManagementTab({ onClose }) {
         </div>
       </div>
 
-      {/* Import Preview Modal */}
-      {importModalOpen && (
-        <Modal onClose={() => setImportModalOpen(false)} maxWidth="640px">
-          <div
-            ref={importModalBodyRef}
-            onKeyDown={(e) => handleLinearFormKeyDown(e, importModalBodyRef.current, { onSubmit: handleCommitImport })}
-            className="modal-inner-flex"
-          >
+      {/* Unified Smart Import & Snapshot Restore Modal */}
+      {parsedImportFile && (
+        <Modal onClose={() => setParsedImportFile(null)} maxWidth="760px" className="modal-compact">
+          <div className="modal-inner-flex">
             <ModalHeader
               icon={<UploadCloud size={18} strokeWidth={1.75} style={{ color: 'var(--grn)' }} />}
-              title="Import Spreadsheet Preview"
-              subtitle={`${importFileName} · ${Math.max(0, importRows.length - 1)} rows`}
-              onClose={() => setImportModalOpen(false)}
+              title={parsedImportFile.format === 'backup' ? 'Restore Store Snapshot' : 'Smart Spreadsheet Import'}
+              subtitle={parsedImportFile.filename}
+              onClose={() => setParsedImportFile(null)}
             />
 
             <ModalBody>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {importSheetNames.length > 1 && (
-                  <Field label="Workbook Sheet Tab">
-                    <select
-                      className="select"
-                      value={selectedSheetName}
-                      onChange={(e) => applySheetSelection(e.target.value, importSheets)}
-                    >
-                      {importSheetNames.map(sName => (
-                        <option key={sName} value={sName}>
-                          {sName} ({Math.max(0, (importSheets[sName]?.length || 1) - 1)} rows)
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                )}
-
-                <Field label="Import As Entity Type" hint="Auto-detected from column headers">
-                  <select
-                    className="select"
-                    value={selectedImportType}
-                    onChange={(e) => setSelectedImportType(e.target.value)}
-                  >
-                    <option value="inventory">Inventory Stock (Item Name, Make, Category, HSN, Rates, Stock)</option>
-                    <option value="purchases">Purchase Bills (Grouped by Bill No + Supplier, syncs Stock & Khata)</option>
-                    <option value="customers">Customers Khata (Names, Phones, Dues, GSTIN)</option>
-                    <option value="suppliers">Suppliers Khata (Names, GSTIN, Bank, IFSC, Dues)</option>
-                    <option value="shop_expenses">Store Expenses (Vouchers, Categories, Amounts)</option>
-                    <option value="personal_expenses">Personal Expenses (Drawings, Amounts)</option>
-                  </select>
-                </Field>
-
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '8px 12px',
-                    background: 'var(--surf2)',
-                    borderRadius: 'var(--r-sm)',
-                    fontSize: 12,
-                    color: 'var(--tx2)'
-                  }}
-                >
-                  <Info size={16} strokeWidth={1.75} style={{ color: 'var(--acc)', flexShrink: 0 }} />
-                  <span>
-                    Safe merge active: matching phones, barcodes, or names update existing records without erasing data.
-                  </span>
-                </div>
-
-                <div>
-                  <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--tx2)', marginBottom: 6 }}>
-                    Preview of first {Math.min(4, Math.max(0, importRows.length - 1))} rows
-                  </div>
-                  <div
-                    style={{
-                      maxHeight: 180,
-                      overflowX: 'auto',
-                      overflowY: 'auto',
-                      border: '1px solid var(--bor-subtle)',
-                      borderRadius: 'var(--r-sm)',
-                      background: 'var(--surf)'
-                    }}
-                  >
-                    <table style={{ width: '100%', fontSize: 11.5, borderCollapse: 'collapse' }}>
-                      <thead>
-                        <tr style={{ background: 'var(--surf2)', borderBottom: '1px solid var(--bor)' }}>
-                          {(importRows[0] || []).slice(0, 7).map((h, i) => (
-                            <th key={i} style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 600, color: 'var(--tx2)', whiteSpace: 'nowrap' }}>
-                              {h}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {importRows.slice(1, 5).map((row, rIdx) => (
-                          <tr key={rIdx} style={{ borderBottom: '1px solid var(--bor-subtle)' }}>
-                            {row.slice(0, 7).map((cell, cIdx) => (
-                              <td key={cIdx} style={{ padding: '6px 8px', color: 'var(--tx)', whiteSpace: 'nowrap' }}>
-                                {cell || '—'}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
+              <SmartImportWorkspace
+                parsedFile={parsedImportFile}
+                defaultEntity="customers"
+                onCancel={() => setParsedImportFile(null)}
+                onComplete={() => setParsedImportFile(null)}
+              />
             </ModalBody>
-
-            <ModalFooter>
-              <div style={{ fontSize: 12, color: 'var(--tx3)' }}>
-                {Math.max(0, importRows.length - 1)} rows ready
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <Btn v="ghost" sz="md" onClick={() => setImportModalOpen(false)} disabled={isImporting}>
-                  Cancel
-                </Btn>
-                <Btn
-                  v="pri"
-                  sz="md"
-                  data-submit="true"
-                  onClick={handleCommitImport}
-                  loading={isImporting}
-                  icon={<CheckCircle2 size={14} />}
-                >
-                  Commit Import ({Math.max(0, importRows.length - 1)} Rows)
-                </Btn>
-              </div>
-            </ModalFooter>
           </div>
         </Modal>
       )}

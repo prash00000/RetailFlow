@@ -390,9 +390,10 @@ export function InvoiceCreate() {
   const remItem = id => upd({ items: (f.items || []).filter(it => it.id !== id) });
 
   /* ── Keyboard Progression (Enter Key Navigation) ────────── */
-  const goToNextRowOrCreate = useCallback((index) => {
-    const items = f.items || [];
+  const goToNextRowOrCreate = useCallback((index, overrideItems = null) => {
+    const items = overrideItems || f.items || [];
     if (index < items.length - 1) {
+      if (overrideItems) upd({ items });
       setTimeout(() => {
         const nextEl = document.querySelector(`[data-row="${index + 1}"][data-field="name"]`);
         if (nextEl) {
@@ -412,6 +413,80 @@ export function InvoiceCreate() {
       }, 50);
     }
   }, [f.items, upd, billPriceMode]);
+
+  /* ── Inventory lookup by exact barcode or SKU/product name ── */
+  const findInventoryMatch = useCallback((raw) => {
+    const q = (raw || '').trim().toLowerCase();
+    if (!q) return null;
+    return (
+      inventory.find(i => (i.barcode || '').trim().toLowerCase() === q) ||
+      inventory.find(i => (i.name || '').trim().toLowerCase() === q) ||
+      null
+    );
+  }, [inventory]);
+
+  const applySmartItemEntry = useCallback((rowId, rawValue) => {
+    const raw = (rawValue || '').trim();
+    if (!raw) return { matched: false, usedShorthand: false };
+
+    // 1. Direct barcode or SKU name match
+    const directInv = findInventoryMatch(raw);
+    if (directInv) {
+      const items = (f.items || []).map(x => x.id === rowId ? {
+        ...x,
+        name: directInv.name,
+        rate: directInv.rate,
+        gst_rate: directInv.gst_rate ?? 18,
+        hsn: directInv.hsn || '',
+        barcode: directInv.barcode || '',
+        price_mode: billPriceMode
+      } : x);
+      upd({ items });
+      return { matched: true, usedShorthand: false, itemName: directInv.name, nextItems: items };
+    }
+
+    // 2. Shorthand syntax: "Name Qty Rate" or "Name Rate"
+    const parts = raw.split(/\s+/);
+    let parsedName = null;
+    let parsedQty = null;
+    let parsedRate = null;
+    if (parts.length >= 3) {
+      const last = parseFloat(parts[parts.length - 1]);
+      const prev = parseFloat(parts[parts.length - 2]);
+      if (!isNaN(last) && !isNaN(prev)) {
+        parsedRate = last;
+        parsedQty = prev;
+        parsedName = parts.slice(0, -2).join(' ');
+      } else if (!isNaN(last)) {
+        parsedRate = last;
+        parsedName = parts.slice(0, -1).join(' ');
+      }
+    } else if (parts.length === 2) {
+      const last = parseFloat(parts[1]);
+      if (!isNaN(last)) {
+        parsedRate = last;
+        parsedName = parts[0];
+      }
+    }
+
+    if (parsedName && parsedRate !== null) {
+      const shorthandInv = findInventoryMatch(parsedName);
+      const items = (f.items || []).map(x => x.id === rowId ? {
+        ...x,
+        name: shorthandInv?.name || parsedName,
+        qty: parsedQty ?? (x.qty || 1),
+        rate: parsedRate || shorthandInv?.rate || 0,
+        gst_rate: shorthandInv?.gst_rate ?? x.gst_rate ?? 18,
+        hsn: shorthandInv?.hsn || x.hsn || '',
+        barcode: shorthandInv?.barcode || x.barcode || '',
+        price_mode: billPriceMode
+      } : x);
+      upd({ items });
+      return { matched: Boolean(shorthandInv), usedShorthand: true, itemName: shorthandInv?.name || parsedName, nextItems: items };
+    }
+
+    return { matched: false, usedShorthand: false };
+  }, [findInventoryMatch, f.items, billPriceMode, upd]);
 
   const handleFieldKeyDown = (e, index, field) => {
     const isSelect = e.target.tagName === 'SELECT';
@@ -440,12 +515,11 @@ export function InvoiceCreate() {
       if (field === 'name') {
         const curItem = (f.items || [])[index];
         const val = (e.target.value || '').trim();
-        if (val) {
-          const inv = inventory.find(i => i.name.toLowerCase() === val.toLowerCase());
-          if (inv && (!curItem?.rate || curItem?.rate === 0)) {
-            updItem(curItem.id, 'rate', inv.rate);
-            if (inv.gst_rate) updItem(curItem.id, 'gst_rate', inv.gst_rate);
-            updItem(curItem.id, 'price_mode', billPriceMode);
+        if (curItem && val) {
+          const result = applySmartItemEntry(curItem.id, val);
+          if (result.usedShorthand) {
+            goToNextRowOrCreate(index, result.nextItems);
+            return;
           }
         }
         const nextEl = document.querySelector(`[data-row="${index}"][data-field="qty"]`);
@@ -671,64 +745,10 @@ export function InvoiceCreate() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {/* Card: Item Entry & Table */}
           <Card>
-            {/* Rapid Scanner / Quick Add Input */}
-            <div className="qa-wrap" style={{ marginBottom: 12 }}>
-              <div className="qa-row">
-                <Zap size={15} style={{ color: 'var(--acc)', flexShrink: 0 }} />
-                <input
-                  className="qa-input"
-                  placeholder='Quick Add item — e.g. "Rice 2 45" or "Shirt 499" [Enter]'
-                  onKeyDown={e => {
-                    if (e.key !== 'Enter') return;
-                    const raw = e.target.value.trim();
-                    if (!raw) {
-                      e.preventDefault();
-                      const firstRowName = document.querySelector('[data-row="0"][data-field="name"]');
-                      if (firstRowName) {
-                        firstRowName.focus();
-                        firstRowName.select?.();
-                      }
-                      return;
-                    }
-                    e.preventDefault();
-                    const parts = raw.split(/\s+/);
-                    let name, qty = 1, rate = 0;
-                    if (parts.length >= 3) {
-                      const mr = parseFloat(parts[parts.length - 1]), mq = parseFloat(parts[parts.length - 2]);
-                      if (!isNaN(mr) && !isNaN(mq)) { rate = mr; qty = mq; name = parts.slice(0, -2).join(' '); }
-                      else if (!isNaN(mr)) { rate = mr; name = parts.slice(0, -1).join(' '); }
-                      else name = raw;
-                    } else if (parts.length === 2) {
-                      const mn = parseFloat(parts[1]);
-                      if (!isNaN(mn)) { rate = mn; name = parts[0]; }
-                      else name = raw;
-                    } else name = raw;
-
-                    const inv = inventory.find(i => i.name.toLowerCase() === name.toLowerCase());
-                    const item = {
-                      ...blankItem(billPriceMode),
-                      name: inv?.name || name,
-                      rate: inv?.rate || rate || 0,
-                      qty,
-                      gst_rate: inv?.gst_rate || 18,
-                      price_mode: billPriceMode
-                    };
-                    const items = f.items || [];
-                    upd({ items: items.length === 1 && !items[0].name ? [item] : [...items, item] });
-                    e.target.value = '';
-                    toast(`${item.name} added`, 'success', 1000);
-                  }}
-                />
-                <span className="kbd-shortcut">↵ Enter</span>
-              </div>
-
-
-            </div>
-
             {/* Recent Frequent Items Chips */}
             {recent.length > 0 && (
-              <div className="chip-bar" style={{ marginBottom: 14 }}>
-                <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--tx3)', alignSelf: 'center', flexShrink: 0, textTransform: 'uppercase' }}>
+              <div className="chip-bar" style={{ marginBottom: 12 }}>
+                <span style={{ fontSize: 11.5, fontWeight: 500, color: 'var(--tx3)', alignSelf: 'center', flexShrink: 0 }}>
                   Recent:
                 </span>
                 {recent.map((it, i) => (
@@ -784,11 +804,11 @@ export function InvoiceCreate() {
                             data-field="name"
                             value={it.name}
                             list={`ac-${it.id}`}
-                            placeholder="Type product name or select…"
+                            placeholder='SKU name, barcode, or "Item 2 150"'
                             onFocus={e => e.target.select?.()}
                             onChange={e => {
                               const v = e.target.value;
-                              const inv = inventory.find(i => i.name.toLowerCase() === v.toLowerCase());
+                              const inv = findInventoryMatch(v);
                               if (inv) {
                                 const items = (f.items || []).map(x => x.id === it.id ? {
                                   ...x,
@@ -796,6 +816,7 @@ export function InvoiceCreate() {
                                   rate: inv.rate,
                                   gst_rate: inv.gst_rate ?? 18,
                                   hsn: inv.hsn || '',
+                                  barcode: inv.barcode || '',
                                   price_mode: billPriceMode
                                 } : x);
                                 upd({ items });
@@ -807,12 +828,25 @@ export function InvoiceCreate() {
                               outline: 'none',
                               background: 'transparent',
                               width: '100%',
-                              fontWeight: 600,
+                              fontWeight: 500,
                               fontSize: 13
                             }}
                           />
                           <datalist id={`ac-${it.id}`}>
-                            {inventory.map(i => <option key={i.id} value={i.name} />)}
+                            {inventory.map(i => (
+                              <option
+                                key={i.id}
+                                value={i.name}
+                                label={`${i.barcode ? `${i.barcode} · ` : ''}₹${i.rate} · Stock ${i.stock ?? 0}`}
+                              />
+                            ))}
+                            {inventory.filter(i => i.barcode).map(i => (
+                              <option
+                                key={`${i.id}-bc`}
+                                value={i.barcode}
+                                label={`${i.name} · ₹${i.rate}`}
+                              />
+                            ))}
                           </datalist>
                         </td>
                         <td>
@@ -909,9 +943,9 @@ export function InvoiceCreate() {
             {/* Bottom table action row */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <Btn v="ghost" sz="sm" icon={<Plus size={13} />} onClick={addItem}>
-                + Add Line Item
+                Add Line Item
               </Btn>
-              <span style={{ fontSize: 12, color: 'var(--tx2)', fontWeight: 600 }}>
+              <span style={{ fontSize: 12, color: 'var(--tx2)', fontWeight: 500 }}>
                 {itemCount} {itemCount === 1 ? 'item' : 'items'} added
               </span>
             </div>

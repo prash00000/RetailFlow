@@ -11,7 +11,8 @@ import {
   ChevronRight,
   ChevronsUpDown,
   Keyboard,
-  MessageSquare
+  MessageSquare,
+  HardDrive
 } from 'lucide-react';
 
 const MODE_LABELS = {
@@ -25,11 +26,25 @@ const MODE_LABELS = {
   setup: 'Store Setup'
 };
 
-export default function Topbar({ onToggleSidebar, onOpenCommandPalette, onOpenFirmSwitcher, onOpenShortcuts }) {
-  const { mode, setMode, patch, dark, setDark, firm, auth } = useStore();
+const BIZ_TAB_LABELS = {
+  dash: 'Executive Dashboard',
+  money: 'Customer Khata',
+  po: 'Purchases & Suppliers',
+  reports: 'Profit & Loss',
+  payroll: 'Store Expenses',
+  personal: 'Personal Expenses',
+  txn: 'Transactions'
+};
+
+export default function Topbar({ onToggleSidebar, onOpenCommandPalette, onOpenFirmSwitcher, onOpenShortcuts, onOpenDataExchange }) {
+  const { mode, bizTab, setMode, patch, dark, setDark, firm, auth } = useStore();
   const syncState = resolveSyncState(auth);
   const syncMeta = SYNC_STATE_META[syncState];
   const [waPaired, setWaPaired] = useState(false);
+
+  const activeBreadcrumb = mode === 'business'
+    ? (BIZ_TAB_LABELS[bizTab] || MODE_LABELS.business)
+    : (MODE_LABELS[mode] || 'Workspace');
 
   useEffect(() => {
     let active = true;
@@ -90,8 +105,8 @@ export default function Topbar({ onToggleSidebar, onOpenCommandPalette, onOpenFi
             </span>
             <ChevronsUpDown size={12} strokeWidth={1.75} style={{ color: 'var(--tx3)' }} />
           </button>
-          <ChevronRight size={12} strokeWidth={1.75} className="separator" />
-          <span className="current">{MODE_LABELS[mode] || 'Workspace'}</span>
+          <ChevronRight size={12} strokeWidth={1.5} className="separator" />
+          <span className="current">{activeBreadcrumb}</span>
         </div>
       </div>
 
@@ -100,10 +115,11 @@ export default function Topbar({ onToggleSidebar, onOpenCommandPalette, onOpenFi
           type="button"
           className="app-header-search"
           onClick={onOpenCommandPalette}
-          title="Open Command Palette (Ctrl+K)"
+          aria-label="Search invoices, parties, items, or commands"
+          title="Search bills, parties, items, or jump (Ctrl+K)"
         >
-          <Search size={14} strokeWidth={1.75} />
-          <span>Search actions or jump</span>
+          <Search size={15} strokeWidth={1.5} style={{ flexShrink: 0, color: 'var(--tx3)' }} />
+          <span className="app-header-search-text">Search bills, parties, items…</span>
           <span className="kbd-shortcut">Ctrl K</span>
         </button>
       </div>
@@ -113,8 +129,9 @@ export default function Topbar({ onToggleSidebar, onOpenCommandPalette, onOpenFi
           <span
             className="hero-pill"
             style={{
+              height: 32,
               fontSize: 11.5,
-              padding: '4px 10px',
+              padding: '0 10px',
               display: 'inline-flex',
               alignItems: 'center',
               gap: 6,
@@ -137,13 +154,24 @@ export default function Topbar({ onToggleSidebar, onOpenCommandPalette, onOpenFi
 
         <button
           type="button"
+          onClick={onOpenDataExchange}
+          aria-label="Quick Export and Import Hub"
+          className="btn btn-ghost"
+          style={{ width: 32, height: 32, padding: 0 }}
+          title="Export / Import Data (Alt+X)"
+        >
+          <HardDrive size={16} strokeWidth={1.5} />
+        </button>
+
+        <button
+          type="button"
           onClick={onOpenShortcuts}
           aria-label="Keyboard shortcuts guide"
           className="btn btn-ghost"
           style={{ width: 32, height: 32, padding: 0 }}
           title="Keyboard shortcuts (?)"
         >
-          <Keyboard size={16} strokeWidth={1.75} />
+          <Keyboard size={16} strokeWidth={1.5} />
         </button>
 
         <button
@@ -158,15 +186,15 @@ export default function Topbar({ onToggleSidebar, onOpenCommandPalette, onOpenFi
           style={{ width: 32, height: 32, padding: 0, position: 'relative' }}
           title={waPaired ? 'WhatsApp: Connected (Live)' : 'WhatsApp: Disconnected — Click to open WhatsApp Pairing'}
         >
-          <MessageSquare size={16} strokeWidth={1.75} />
+          <MessageSquare size={16} strokeWidth={1.5} />
           <span
             aria-hidden="true"
             style={{
               position: 'absolute',
-              top: 4,
-              right: 4,
-              width: 8,
-              height: 8,
+              top: 5,
+              right: 5,
+              width: 7,
+              height: 7,
               borderRadius: '50%',
               background: waPaired ? 'var(--grn)' : 'var(--red)',
               border: '1.5px solid var(--surf)'
@@ -182,7 +210,7 @@ export default function Topbar({ onToggleSidebar, onOpenCommandPalette, onOpenFi
           style={{ width: 32, height: 32, padding: 0 }}
           title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
         >
-          {dark ? <Sun size={16} strokeWidth={1.75} /> : <Moon size={16} strokeWidth={1.75} />}
+          {dark ? <Sun size={16} strokeWidth={1.5} /> : <Moon size={16} strokeWidth={1.5} />}
         </button>
       </div>
     </header>

@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Sidebar from './Sidebar.jsx';
 import Topbar from './Topbar.jsx';
 import BusinessDetailsModal from '../firm/BusinessDetailsModal.jsx';
 import BusinessSwitcherModal from '../firm/BusinessSwitcherModal.jsx';
+import DataExchangeModal from '../firm/DataExchangeModal.jsx';
 import { CommandPalette, Modal, ModalHeader, ModalBody, ModalFooter, Btn } from '../ui/index.jsx';
 import { useStore } from '../../store/index.js';
+import { fmt, fmtDate } from '../../engine/calc.js';
 import { isEditableElement, GLOBAL_SHORTCUTS } from '../../lib/keyboard.js';
 import {
   Receipt,
@@ -21,7 +23,8 @@ import {
   LogIn,
   Building2,
   Briefcase,
-  Keyboard
+  Keyboard,
+  HardDrive
 } from 'lucide-react';
 
 export default function AppShell({ children }) {
@@ -29,6 +32,7 @@ export default function AppShell({ children }) {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [firmSwitcherOpen, setFirmSwitcherOpen] = useState(false);
   const [firmDetailsOpen, setFirmDetailsOpen] = useState(false);
+  const [dataExchangeState, setDataExchangeState] = useState({ open: false, tab: 'export', entity: 'inventory' });
   const {
     setMode,
     patch,
@@ -39,15 +43,33 @@ export default function AppShell({ children }) {
     newInv,
     auth,
     signOut,
-    shortcutsModalOpen
+    shortcutsModalOpen,
+    invoices,
+    customers,
+    vendors,
+    inventory
   } = useStore();
+
+  const resolveDefaultEntity = () => {
+    const cur = useStore.getState();
+    if (cur.mode === 'inventory') return 'inventory';
+    if (cur.mode === 'invoice') return 'invoices';
+    if (cur.mode === 'business') {
+      if (cur.bizTab === 'money') return 'customers';
+      if (cur.bizTab === 'po') return 'purchases';
+      if (cur.bizTab === 'payroll') return 'shop_expenses';
+      if (cur.bizTab === 'personal') return 'personal_expenses';
+      if (cur.bizTab === 'txn') return 'invoices';
+    }
+    return 'inventory';
+  };
 
   useEffect(() => {
     const handleKeyDown = (e) => {
       const key = e.key.toLowerCase();
 
-      // Ctrl+K / Cmd+K: Command Palette
-      if ((e.ctrlKey || e.metaKey) && key === 'k') {
+      // Ctrl+K / Cmd+K or plain '/' (when not editing text): Global Search
+      if (((e.ctrlKey || e.metaKey) && key === 'k') || (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === '/' && !isEditableElement(e.target) && !document.querySelector('.modal-overlay, .cmd-backdrop'))) {
         e.preventDefault();
         setCmdOpen((prev) => !prev);
         return;
@@ -67,6 +89,13 @@ export default function AppShell({ children }) {
       if (!hasOpenModal && e.altKey && !e.ctrlKey && !e.metaKey && key === 'p') {
         e.preventDefault();
         patch({ purchaseModalOpen: true });
+        return;
+      }
+
+      // Alt+X or Ctrl+Shift+E: Quick Export & Import Hub (only when no modal is open)
+      if (!hasOpenModal && ((e.altKey && !e.ctrlKey && !e.metaKey && key === 'x') || (e.ctrlKey && e.shiftKey && key === 'e'))) {
+        e.preventDefault();
+        setDataExchangeState({ open: true, tab: 'export', entity: resolveDefaultEntity() });
         return;
       }
 
@@ -121,6 +150,15 @@ export default function AppShell({ children }) {
       onSelect: () => patch({ purchaseModalOpen: true })
     },
     {
+      id: 'action-data-exchange',
+      title: 'Export / Import Data Hub',
+      desc: 'Download Excel workbook / .rfbackup or import spreadsheets',
+      icon: <HardDrive size={16} strokeWidth={1.75} />,
+      category: 'Actions',
+      shortcut: 'Alt+X',
+      onSelect: () => setDataExchangeState({ open: true, tab: 'export', entity: resolveDefaultEntity() })
+    },
+    {
       id: 'nav-pos',
       title: 'Billing Counter (POS)',
       desc: 'Create bills and thermal or A4 receipts',
@@ -133,10 +171,18 @@ export default function AppShell({ children }) {
       id: 'nav-sales-list',
       title: 'Sales Bills History',
       desc: 'Browse and reprint issued sales invoices',
-      icon: <Receipt size={16} strokeWidth={1.75} />,
+      icon: <Receipt size={16} strokeWidth={1.5} />,
       category: 'Navigation',
       shortcut: 'Alt+2',
       onSelect: () => { setMode('invoice'); patch({ tab: 'list' }); }
+    },
+    {
+      id: 'nav-transactions',
+      title: 'Transactions Ledger',
+      desc: 'Unified stream of sales, purchases, and Khata receipts',
+      icon: <Receipt size={16} strokeWidth={1.5} />,
+      category: 'Navigation',
+      onSelect: () => { setMode('business'); patch({ bizTab: 'txn' }); }
     },
     {
       id: 'nav-analytics',
@@ -169,10 +215,42 @@ export default function AppShell({ children }) {
       id: 'nav-inventory',
       title: 'Item Catalog & Stock',
       desc: 'Stock levels, purchase costs, and SKUs',
-      icon: <Boxes size={16} strokeWidth={1.75} />,
+      icon: <Boxes size={16} strokeWidth={1.5} />,
       category: 'Navigation',
       shortcut: 'Alt+6',
       onSelect: () => { setMode('inventory'); patch({ invTab: 'items' }); }
+    },
+    {
+      id: 'nav-godowns',
+      title: 'Godowns & Warehouses',
+      desc: 'Storage locations and warehouse stock split',
+      icon: <Boxes size={16} strokeWidth={1.5} />,
+      category: 'Navigation',
+      onSelect: () => { setMode('inventory'); patch({ invTab: 'godowns' }); }
+    },
+    {
+      id: 'nav-expenses',
+      title: 'Store Expenses',
+      desc: 'Rent, utilities, salaries, and store overheads',
+      icon: <Receipt size={16} strokeWidth={1.5} />,
+      category: 'Navigation',
+      onSelect: () => { setMode('business'); patch({ bizTab: 'payroll' }); }
+    },
+    {
+      id: 'nav-personal-expenses',
+      title: 'Personal Expenses',
+      desc: 'Household drawings, allowances, and recurring bills',
+      icon: <BookOpen size={16} strokeWidth={1.5} />,
+      category: 'Navigation',
+      onSelect: () => { setMode('business'); patch({ bizTab: 'personal' }); }
+    },
+    {
+      id: 'nav-pnl',
+      title: 'Profit & Loss Statement',
+      desc: 'Sales revenue, procurement costs, and net margin',
+      icon: <BarChart3 size={16} strokeWidth={1.5} />,
+      category: 'Navigation',
+      onSelect: () => { setMode('business'); patch({ bizTab: 'reports' }); }
     },
     {
       id: 'nav-gst',
@@ -255,6 +333,60 @@ export default function AppShell({ children }) {
     }
   ];
 
+  const liveSearchActions = useMemo(() => {
+    if (!cmdOpen) return commandActions;
+    const invItems = (invoices || []).slice(0, 60).map((inv) => ({
+      id: `inv-${inv.id}`,
+      title: `${inv.invoice_no || 'Bill'} — ${inv.customer_name || 'Walk-in Customer'}`,
+      desc: `${fmt(inv.total)} · ${fmtDate(inv.date)}`,
+      searchText: `${inv.invoice_no || ''} ${inv.customer_name || ''} ${inv.customer_phone || ''}`,
+      icon: <Receipt size={15} strokeWidth={1.5} />,
+      category: 'Invoices',
+      onSelect: () => {
+        patch({ viewInv: inv, tab: 'list' });
+        setMode('invoice');
+      }
+    }));
+    const custItems = (customers || []).slice(0, 60).map((c) => ({
+      id: `cust-${c.id}`,
+      title: c.name || 'Unnamed Customer',
+      desc: `${c.phone || 'Customer'}${Number(c.outstanding || 0) > 0 ? ` · Due ${fmt(c.outstanding)}` : ' · Clear'}`,
+      searchText: `${c.name || ''} ${c.phone || ''} ${c.gstin || ''}`,
+      icon: <BookOpen size={15} strokeWidth={1.5} />,
+      category: 'Customers',
+      onSelect: () => {
+        setMode('business');
+        patch({ bizTab: 'money' });
+      }
+    }));
+    const vendorItems = (vendors || []).slice(0, 60).map((v) => ({
+      id: `vnd-${v.id}`,
+      title: v.name || 'Unnamed Supplier',
+      desc: `${v.phone || 'Supplier'}${Number(v.outstanding || 0) > 0 ? ` · Payable ${fmt(v.outstanding)}` : ' · Settled'}`,
+      searchText: `${v.name || ''} ${v.phone || ''} ${v.gstin || ''}`,
+      icon: <ShoppingBag size={15} strokeWidth={1.5} />,
+      category: 'Suppliers',
+      onSelect: () => {
+        setMode('business');
+        patch({ bizTab: 'po' });
+      }
+    }));
+    const stockItems = (inventory || []).slice(0, 100).map((item) => ({
+      id: `sku-${item.id}`,
+      title: `${item.name}${item.make ? ` (${item.make})` : ''}`,
+      desc: `Stock ${item.stock || 0} ${item.unit || 'pcs'} · ${fmt(item.rate)}`,
+      searchText: `${item.name || ''} ${item.make || ''} ${item.category || ''} ${item.hsn || ''} ${item.barcode || ''}`,
+      icon: <Boxes size={15} strokeWidth={1.5} />,
+      category: 'Items',
+      onSelect: () => {
+        patch({ invSearch: item.name || '', invTab: 'items' });
+        setMode('inventory');
+      }
+    }));
+    return [...commandActions, ...invItems, ...custItems, ...vendorItems, ...stockItems];
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cmdOpen, invoices, customers, vendors, inventory, auth.user, dark, invQuickMode]);
+
   const shortcutGroups = ['General', 'Quick Actions', 'Navigation', 'Forms & Tables'];
 
   return (
@@ -271,6 +403,7 @@ export default function AppShell({ children }) {
           onOpenCommandPalette={() => setCmdOpen(true)}
           onOpenFirmSwitcher={() => setFirmSwitcherOpen(true)}
           onOpenShortcuts={() => patch({ shortcutsModalOpen: true })}
+          onOpenDataExchange={() => setDataExchangeState({ open: true, tab: 'export', entity: resolveDefaultEntity() })}
         />
 
         <main className="app-content">
@@ -278,10 +411,17 @@ export default function AppShell({ children }) {
         </main>
       </div>
 
+      <DataExchangeModal
+        isOpen={dataExchangeState.open}
+        onClose={() => setDataExchangeState(prev => ({ ...prev, open: false }))}
+        initialTab={dataExchangeState.tab}
+        defaultEntity={dataExchangeState.entity}
+      />
+
       <CommandPalette
         isOpen={cmdOpen}
         onClose={() => setCmdOpen(false)}
-        actions={commandActions}
+        actions={liveSearchActions}
       />
 
       <BusinessSwitcherModal

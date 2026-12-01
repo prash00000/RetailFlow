@@ -52,7 +52,6 @@ export default function PrintBillContainer({
   const [showPayInput, setShowPayInput] = useState(false);
   const [payAmount, setPayAmount] = useState('');
   const [payMethod, setPayMethod] = useState('cash'); // 'cash' | 'upi' | 'card'
-  const [copiedSummary, setCopiedSummary] = useState(false);
   const [copiedInvoiceNo, setCopiedInvoiceNo] = useState(false);
   
   // WhatsApp States
@@ -342,13 +341,6 @@ Thank you for your business!`;
     setTimeout(() => setCopiedInvoiceNo(false), 1800);
   };
 
-  const handleCopySummary = () => {
-    navigator.clipboard.writeText(shareText);
-    setCopiedSummary(true);
-    toast.success('Bill breakdown text copied to clipboard');
-    setTimeout(() => setCopiedSummary(false), 2000);
-  };
-
   const handleQuickPayFullDue = () => {
     setPayAmount(dueAmt.toFixed(2));
   };
@@ -424,8 +416,8 @@ Thank you for your business!`;
             </div>
           </div>
 
-          {/* Action Center: Switcher + WhatsApp + Print + Close */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {/* Action Center: Switcher + Print + Close */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
             {/* Format Switcher */}
             <div className="print-format-switcher" role="tablist">
               <button
@@ -448,24 +440,12 @@ Thank you for your business!`;
               </button>
             </div>
 
-            {/* WhatsApp Share Button (Prominent & Always Visible) */}
-            <button
-              type="button"
-              onClick={handleWhatsAppClick}
-              className="whatsapp-primary-btn"
-              title="Share bill on WhatsApp (Hotkey: W)"
-            >
-              <WhatsAppIcon size={15} color="#ffffff" />
-              <span>WhatsApp</span>
-              <span className="print-kbd-badge" style={{ background: 'rgba(255,255,255,0.25)', color: '#fff' }}>W</span>
-            </button>
-
             {/* Print Button */}
             <button
               type="button"
               onClick={handlePrint}
               className="print-primary-btn"
-              style={{ padding: '7px 16px', fontSize: 12.5 }}
+              style={{ padding: '7px 14px', fontSize: 12.5 }}
               title="Print Bill (Ctrl+P / P / Enter)"
             >
               <Printer size={15} />
@@ -793,24 +773,14 @@ Thank you for your business!`;
           )}
         </div>
 
-        {/* Right Side: Sharing, Copy & Direct Print */}
+        {/* Right Side: WhatsApp & Direct Print */}
         <div className="footer-right-actions">
-          <button
-            type="button"
-            onClick={handleCopySummary}
-            className="btn btn-ghost btn-sm print-aux-btn"
-            title="Copy formatted bill text breakdown to clipboard"
-          >
-            {copiedSummary ? <Check size={14} style={{ color: 'var(--grn)' }} /> : <Copy size={14} />}
-            <span>{copiedSummary ? 'Copied!' : 'Copy Text'}</span>
-          </button>
-
           {/* Prominent Footer WhatsApp Button */}
           <button
             type="button"
             onClick={handleWhatsAppClick}
             className="whatsapp-primary-btn"
-            style={{ fontSize: 11.5, padding: '5px 12px' }}
+            style={{ fontSize: 12, padding: '6px 14px' }}
             title="Send bill details to customer on WhatsApp (Hotkey: W)"
           >
             <WhatsAppIcon size={14} color="#ffffff" />

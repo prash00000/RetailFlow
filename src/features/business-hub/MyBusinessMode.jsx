@@ -350,21 +350,20 @@ export default function MyBusinessMode() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div
             style={{
-              width: 44,
-              height: 44,
+              width: 40,
+              height: 40,
               borderRadius: 'var(--r-sm)',
-              background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+              background: 'var(--acc)',
               color: '#ffffff',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 4px 14px rgba(37, 99, 235, 0.3)'
             }}
           >
-            <Building2 size={24} />
+            <Building2 size={20} strokeWidth={1.5} />
           </div>
           <div>
-            <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: 8 }}>
               <span>{firm?.firm_name || 'My Business'}</span>
               <Badge v={firm?.gstin ? 'acc' : 'gray'}>
                 {firm?.gstin ? `GST: ${firm.gstin}` : 'Non-GST Retail'}
@@ -1192,22 +1191,22 @@ export default function MyBusinessMode() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 20 }}>
             {/* Visiting Card Visual Preview */}
-            <Card style={{ padding: 0, overflow: 'hidden', border: '1px solid var(--bor)', boxShadow: '0 8px 24px rgba(0,0,0,0.06)' }}>
+            <Card style={{ padding: 0, overflow: 'hidden', border: '1px solid var(--bor)' }}>
               {/* Card Banner */}
               <div
                 style={{
-                  background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-                  padding: '24px 20px',
+                  background: 'var(--acc)',
+                  padding: '20px',
                   color: '#ffffff',
                   position: 'relative'
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ fontSize: 20, fontWeight: 900, letterSpacing: '-0.02em' }}>
+                  <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em' }}>
                     {firm?.firm_name || 'My Store'}
                   </div>
-                  <div style={{ fontSize: 10.5, fontWeight: 800, background: 'rgba(255,255,255,0.2)', padding: '3px 8px', borderRadius: 99 }}>
-                    {firm?.business_nature ? firm.business_nature.toUpperCase() : 'RETAIL'}
+                  <div style={{ fontSize: 11.5, fontWeight: 500, background: 'rgba(255,255,255,0.18)', padding: '3px 8px', borderRadius: 6 }}>
+                    {firm?.business_nature || 'Retail'}
                   </div>
                 </div>
                 {firm?.gstin && (

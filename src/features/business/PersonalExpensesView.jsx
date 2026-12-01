@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useStore } from '../../store/index.js';
 import { fmt, fmtDate, r2, today } from '../../engine/calc.js';
 import {
@@ -33,110 +33,148 @@ import {
   Search,
   Plus,
   Trash2,
-  Download,
-  TrendingUp,
   ChevronLeft,
   ChevronRight,
   Settings2,
-  Sparkles,
   UserPlus,
-  Edit3
+  Edit3,
+  CheckCircle2,
+  Clock,
+  Milk,
+  Repeat
 } from 'lucide-react';
 
-/* ════════════════════════════════════════════════
-   HOUSEHOLD CATEGORY DEFINITIONS & METADATA
-   ════════════════════════════════════════════════ */
 const PERSONAL_CATEGORIES = [
-  { id: 'allowance', name: 'Member Allowance & Pocket Money', icon: <Wallet size={14} />, color: '#8b5cf6', hint: 'Personal money, monthly pocket allowance' },
-  { id: 'groceries', name: 'Ration & Groceries', icon: <ShoppingBag size={14} />, color: '#10b981', hint: 'Kirana, atta, oil, dal, spices' },
-  { id: 'dairy', name: 'Milk & Dairy', icon: <Sparkles size={14} />, color: '#06b6d4', hint: 'Daily milk, curd, paneer, butter' },
-  { id: 'vegetables', name: 'Vegetables & Fruits', icon: <ShoppingBag size={14} />, color: '#84cc16', hint: 'Mandi sabzi, fruits, daily fresh items' },
-  { id: 'education', name: 'School & Education', icon: <GraduationCap size={14} />, color: '#6366f1', hint: 'School fees, tuition, books, stationery' },
-  { id: 'rent', name: 'House Rent & Society', icon: <Home size={14} />, color: '#f59e0b', hint: 'Home rental, society maintenance, repairs' },
-  { id: 'utilities', name: 'Electricity, Gas & WiFi', icon: <Zap size={14} />, color: '#eab308', hint: 'Home electricity bill, LPG cylinder, broadband' },
-  { id: 'medical', name: 'Family Health & Medical', icon: <HeartPulse size={14} />, color: '#ef4444', hint: 'Doctor consultation, medicines, tests' },
-  { id: 'travel', name: 'Personal Fuel & Travel', icon: <Car size={14} />, color: '#3b82f6', hint: 'Personal bike/car petrol, auto, bus, train' },
-  { id: 'shopping', name: 'Clothing & Shopping', icon: <Shirt size={14} />, color: '#ec4899', hint: 'Clothes, footwear, family personal items' },
-  { id: 'domestic', name: 'Maid & Domestic Help', icon: <Users size={14} />, color: '#a855f7', hint: 'Kaamwali bai salary, cook, car washer' },
-  { id: 'savings', name: 'Personal Savings & LIC', icon: <PiggyBank size={14} />, color: '#14b8a6', hint: 'LIC premium, RD/FD, gold, chit fund' },
-  { id: 'misc', name: 'Other Household Misc', icon: <HelpCircle size={14} />, color: '#64748b', hint: 'Personal gifts, religious, pocket money' },
+  { id: 'allowance', name: 'Member Allowance & Pocket Money', icon: <Users size={15} strokeWidth={1.5} />, color: '#2563eb', hint: 'Monthly pocket money or fixed allowance given to family member' },
+  { id: 'groceries', name: 'Ration & Groceries', icon: <ShoppingBag size={15} strokeWidth={1.5} />, color: '#059669', hint: 'Atta, rice, oil, kirana, dry fruits' },
+  { id: 'dairy', name: 'Milk & Dairy', icon: <Milk size={15} strokeWidth={1.5} />, color: '#0284c7', hint: 'Daily milk, curd, paneer, butter' },
+  { id: 'vegetables', name: 'Vegetables & Fruits', icon: <Home size={15} strokeWidth={1.5} />, color: '#16a34a', hint: 'Daily sabzi, fruits, mandi items' },
+  { id: 'school', name: 'School & Education', icon: <GraduationCap size={15} strokeWidth={1.5} />, color: '#7c3aed', hint: 'School fees, tuition, books, stationery' },
+  { id: 'medical', name: 'Family Health & Medical', icon: <HeartPulse size={15} strokeWidth={1.5} />, color: '#dc2626', hint: 'Doctor visits, pharmacy, checkups' },
+  { id: 'utilities', name: 'Electricity, Gas & WiFi', icon: <Zap size={15} strokeWidth={1.5} />, color: '#d97706', hint: 'Home bijli bill, LPG cylinder, broadband' },
+  { id: 'rent', name: 'House Rent & Society', icon: <Home size={15} strokeWidth={1.5} />, color: '#64748b', hint: 'Monthly residential rent, maintenance' },
+  { id: 'maid', name: 'Maid & Domestic Help', icon: <Users size={15} strokeWidth={1.5} />, color: '#0284c7', hint: 'Cook, cleaner, watchman, driver salary' },
+  { id: 'fuel', name: 'Personal Fuel & Travel', icon: <Car size={15} strokeWidth={1.5} />, color: '#d97706', hint: 'Bike/car petrol, family cab, tickets' },
+  { id: 'shopping', name: 'Clothes & Festivals', icon: <Shirt size={15} strokeWidth={1.5} />, color: '#9333ea', hint: 'Apparel, Puja, gifts, social functions' },
+  { id: 'savings', name: 'Personal SIP & Gold', icon: <PiggyBank size={15} strokeWidth={1.5} />, color: '#059669', hint: 'LIC, PPF, post office, jewellery' },
+  { id: 'other', name: 'Other Personal', icon: <HelpCircle size={15} strokeWidth={1.5} />, color: '#64748b', hint: 'Miscellaneous home or personal expense' },
+];
+
+const QUICK_CHIPS = [
+  'Milk & Dairy',
+  'Ration & Groceries',
+  'Vegetables & Fruits',
+  'Member Allowance & Pocket Money',
+  'Electricity, Gas & WiFi',
+  'Personal Fuel & Travel',
+  'Family Health & Medical',
+  'School & Education',
+  'House Rent & Society',
+  'Maid & Domestic Help',
 ];
 
 const FUNDING_SOURCES = [
-  {
-    id: 'shop_cash',
-    label: 'Shop Cash Till (Galla)',
-    desc: 'Deducts directly from physical cash drawer',
-    badge: 'Shop Cash',
-    badgeVariant: 'grn',
-    icon: <Wallet size={14} />
-  },
-  {
-    id: 'shop_bank',
-    label: 'Shop Bank / UPI',
-    desc: 'Paid via store bank account or shop UPI QR',
-    badge: 'Shop UPI/Bank',
-    badgeVariant: 'blu',
-    icon: <Landmark size={14} />
-  },
-  {
-    id: 'personal',
-    label: 'Personal Pocket / Savings',
-    desc: 'Paid from personal funds (does not touch shop till)',
-    badge: 'Personal Funds',
-    badgeVariant: 'gry',
-    icon: <PiggyBank size={14} />
-  }
+  { id: 'shop_cash', label: 'Shop Cash Till', short: 'Shop Till', desc: 'Deducted from store cash till', icon: <Wallet size={14} strokeWidth={1.5} />, badgeVariant: 'ylw' },
+  { id: 'shop_bank', label: 'Shop Bank / UPI', short: 'Shop Bank', desc: 'Deducted from store bank balance', icon: <Landmark size={14} strokeWidth={1.5} />, badgeVariant: 'blu' },
+  { id: 'personal', label: 'Personal Funds', short: 'Personal', desc: 'Paid from personal wallet or savings', icon: <Home size={14} strokeWidth={1.5} />, badgeVariant: 'grn' },
+];
+
+const COMMON_RECURRING_BILLS = [
+  { title: 'House Rent & Maintenance', category: 'House Rent & Society', amount: 12000, funding_source: 'shop_bank', paid_to: 'Landlord / Society', due_day: 5 },
+  { title: 'Monthly Milk Bill', category: 'Milk & Dairy', amount: 2400, funding_source: 'shop_cash', paid_to: 'Milkman', due_day: 5 },
+  { title: 'Domestic Help / Maid', category: 'Maid & Domestic Help', amount: 3500, funding_source: 'shop_cash', paid_to: 'House Help', due_day: 5 },
+  { title: 'Home Electricity & WiFi', category: 'Electricity, Gas & WiFi', amount: 2200, funding_source: 'shop_bank', paid_to: 'Electricity & ISP', due_day: 10 },
+  { title: 'School / Tuition Fee', category: 'School & Education', amount: 4500, funding_source: 'shop_bank', paid_to: 'School', due_day: 10 },
 ];
 
 const RELATION_OPTIONS = [
   'Self',
-  'Spouse / Wife',
-  'Husband',
+  'Spouse',
+  'Father',
+  'Mother',
   'Son',
   'Daughter',
-  'Mother (Mummyji)',
-  'Father (Papaji)',
   'Brother',
   'Sister',
-  'Other'
+  'Joint Family',
+  'Other',
 ];
 
 const COLOR_PALETTE = [
-  '#10b981', '#3b82f6', '#8b5cf6', '#ec4899',
-  '#f59e0b', '#06b6d4', '#ef4444', '#14b8a6'
+  '#2563eb',
+  '#059669',
+  '#d97706',
+  '#dc2626',
+  '#0284c7',
+  '#64748b',
 ];
+
+function getPrevMonth(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  const d = new Date(y, m - 2, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function getMonthMeta(ym) {
+  if (ym === 'all') {
+    return { label: 'All Time', daysInMonth: 30, dayOfMonth: 30, isCurrentMonth: false };
+  }
+  const [y, m] = ym.split('-').map(Number);
+  const d = new Date(y, m - 1, 1);
+  const curYM = today().slice(0, 7);
+  return {
+    label: d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }),
+    daysInMonth: new Date(y, m, 0).getDate(),
+    dayOfMonth: ym === curYM ? new Date().getDate() : new Date(y, m, 0).getDate(),
+    isCurrentMonth: ym === curYM,
+  };
+}
 
 export default function PersonalExpensesView() {
   const {
     personal_expenses = [],
     personal_budget = 35000,
     family_members = [],
+    personal_recurring = [],
     addPersonalExpense,
+    updatePersonalExpense,
     deletePersonalExpense,
     updatePersonalBudget,
     addFamilyMember,
     updateFamilyMember,
-    deleteFamilyMember
+    deleteFamilyMember,
+    addPersonalRecurring,
+    updatePersonalRecurring,
+    deletePersonalRecurring,
   } = useStore();
 
-  /* Main View Tabs: 'expenses' | 'members' */
-  const [activeSubTab, setActiveSubTab] = useState('expenses');
+  const quickAmountRef = useRef(null);
 
-  /* UI States */
-  const [modalOpen, setModalOpen] = useState(false);
-  const [budgetModalOpen, setBudgetModalOpen] = useState(false);
-  const [memberModalOpen, setMemberModalOpen] = useState(false);
-  const [editingMember, setEditingMember] = useState(null); // null for add, member object for edit
-  const [budgetInput, setBudgetInput] = useState(personal_budget);
-  const [selectedMonth, setSelectedMonth] = useState(() => today().slice(0, 7)); // 'YYYY-MM' or 'all'
+  const [activeSubTab, setActiveSubTab] = useState('expenses'); // 'expenses' | 'members'
+  const [selectedMonth, setSelectedMonth] = useState(today().slice(0, 7));
+
+  /* Filter states */
+  const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [fundingFilter, setFundingFilter] = useState('all');
   const [memberFilter, setMemberFilter] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
 
-  /* Record Modal Form State */
-  const [form, setForm] = useState({
+  /* Inline 1-Row Quick Entry State */
+  const [quickForm, setQuickForm] = useState({
+    category: 'Ration & Groceries',
+    amount: '',
+    date: today(),
+    funding_source: 'shop_cash',
+    member_id: 'all',
+    paid_to: '',
+    note: '',
+  });
+  const [savingQuick, setSavingQuick] = useState(false);
+
+  /* Edit Expense Modal */
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editingExpenseId, setEditingExpenseId] = useState(null);
+  const [editForm, setEditForm] = useState({
     category: 'Ration & Groceries',
     amount: '',
     date: today(),
@@ -144,180 +182,38 @@ export default function PersonalExpensesView() {
     member_id: 'all',
     member_name: 'Whole Family',
     paid_to: '',
-    note: ''
+    note: '',
   });
 
-  /* Family Member Form State */
+  /* Family Member Modal */
+  const [memberModalOpen, setMemberModalOpen] = useState(false);
+  const [editingMember, setEditingMember] = useState(null);
   const [memberForm, setMemberForm] = useState({
     name: '',
-    relation: 'Self',
-    monthly_allowance: '5000',
+    relation: 'Spouse',
+    monthly_allowance: '',
     phone: '',
     notes: '',
-    color: '#3b82f6'
+    color: '#2563eb',
   });
 
-  const handleOpenAdd = (prefillCat = null, prefillMember = null) => {
-    let resolvedMemberId = 'all';
-    let resolvedMemberName = 'Whole Family';
+  /* Recurring Fixed Bill Modal */
+  const [recurringModalOpen, setRecurringModalOpen] = useState(false);
+  const [editingRecurring, setEditingRecurring] = useState(null);
+  const [recurringForm, setRecurringForm] = useState({
+    title: '',
+    category: 'House Rent & Society',
+    amount: '',
+    funding_source: 'shop_bank',
+    member_id: 'all',
+    paid_to: '',
+    due_day: 5,
+  });
 
-    if (prefillMember) {
-      resolvedMemberId = prefillMember.id;
-      resolvedMemberName = `${prefillMember.name} (${prefillMember.relation})`;
-    } else if (memberFilter !== 'all' && memberFilter !== 'household') {
-      const matched = family_members.find(m => m.id === memberFilter);
-      if (matched) {
-        resolvedMemberId = matched.id;
-        resolvedMemberName = `${matched.name} (${matched.relation})`;
-      }
-    }
+  /* Budget Modal */
+  const [budgetModalOpen, setBudgetModalOpen] = useState(false);
+  const [budgetInput, setBudgetInput] = useState(personal_budget);
 
-    setForm({
-      category: prefillCat || (prefillMember ? 'Member Allowance & Pocket Money' : 'Ration & Groceries'),
-      amount: '',
-      date: today(),
-      funding_source: 'shop_cash',
-      member_id: resolvedMemberId,
-      member_name: resolvedMemberName,
-      paid_to: prefillMember ? prefillMember.name : '',
-      note: ''
-    });
-    setModalOpen(true);
-  };
-
-  const handleOpenMemberModal = (memberToEdit = null) => {
-    if (memberToEdit) {
-      setEditingMember(memberToEdit);
-      setMemberForm({
-        name: memberToEdit.name || '',
-        relation: memberToEdit.relation || 'Self',
-        monthly_allowance: memberToEdit.monthly_allowance?.toString() || '0',
-        phone: memberToEdit.phone || '',
-        notes: memberToEdit.notes || '',
-        color: memberToEdit.color || '#3b82f6'
-      });
-    } else {
-      setEditingMember(null);
-      setMemberForm({
-        name: '',
-        relation: 'Spouse / Wife',
-        monthly_allowance: '8000',
-        phone: '',
-        notes: '',
-        color: COLOR_PALETTE[family_members.length % COLOR_PALETTE.length]
-      });
-    }
-    setMemberModalOpen(true);
-  };
-
-  const handleSaveMember = async (e) => {
-    e?.preventDefault?.();
-    const name = memberForm.name.trim();
-    if (!name) {
-      toast.error('Please enter family member name');
-      return;
-    }
-    const allowance = Number(memberForm.monthly_allowance || 0);
-
-    if (editingMember) {
-      const res = await updateFamilyMember(editingMember.id, {
-        name,
-        relation: memberForm.relation,
-        monthly_allowance: allowance,
-        phone: memberForm.phone,
-        notes: memberForm.notes,
-        color: memberForm.color
-      });
-      if (res?.ok) {
-        toast.success(`Updated ${name}'s profile`);
-        setMemberModalOpen(false);
-      } else {
-        toast.error(res?.error || 'Failed to update member');
-      }
-    } else {
-      const res = await addFamilyMember({
-        name,
-        relation: memberForm.relation,
-        monthly_allowance: allowance,
-        phone: memberForm.phone,
-        notes: memberForm.notes,
-        color: memberForm.color
-      });
-      if (res?.ok) {
-        toast.success(`Added ${name} to family members`);
-        setMemberModalOpen(false);
-      } else {
-        toast.error(res?.error || 'Failed to add member');
-      }
-    }
-  };
-
-  const handleDeleteMember = async (id, name) => {
-    if (!window.confirm(`Remove ${name} from family members? Past expenses will remain in ledger.`)) return;
-    const res = await deleteFamilyMember(id);
-    if (res?.ok) {
-      toast.success(`${name} removed`);
-    } else {
-      toast.error(res?.error || 'Failed to delete');
-    }
-  };
-
-  const handleSaveExpense = async (e) => {
-    e?.preventDefault?.();
-    const amt = Number(form.amount || 0);
-    if (!amt || amt <= 0) {
-      toast.error('Please enter a valid expense amount');
-      return;
-    }
-
-    let memberName = form.member_name;
-    if (form.member_id === 'all') {
-      memberName = 'Whole Family';
-    } else {
-      const matched = family_members.find(m => m.id === form.member_id);
-      if (matched) {
-        memberName = `${matched.name} (${matched.relation})`;
-      }
-    }
-
-    const res = await addPersonalExpense({
-      category: form.category,
-      amount: amt,
-      date: form.date || today(),
-      funding_source: form.funding_source,
-      member_id: form.member_id,
-      member_name: memberName,
-      paid_to: form.paid_to,
-      note: form.note
-    });
-
-    if (res?.ok) {
-      toast.success(`Recorded ₹${amt.toLocaleString('en-IN')} for ${memberName}`);
-      setModalOpen(false);
-    } else {
-      toast.error(res?.error || 'Failed to save expense');
-    }
-  };
-
-  const handleDelete = async (id, amt, cat) => {
-    if (!window.confirm(`Delete ₹${amt.toLocaleString('en-IN')} ${cat} record?`)) return;
-    const res = await deletePersonalExpense(id);
-    if (res?.ok) {
-      toast.success('Expense deleted');
-    } else {
-      toast.error(res?.error || 'Failed to delete');
-    }
-  };
-
-  const handleSaveBudget = async () => {
-    const val = Number(budgetInput || 0);
-    if (val < 0) return;
-    await updatePersonalBudget(val);
-    toast.success(`Monthly budget updated to ₹${val.toLocaleString('en-IN')}`);
-    setBudgetModalOpen(false);
-  };
-
-  /* Month Navigation Helpers */
   const changeMonth = (delta) => {
     if (selectedMonth === 'all') {
       setSelectedMonth(today().slice(0, 7));
@@ -325,758 +221,994 @@ export default function PersonalExpensesView() {
     }
     const [y, m] = selectedMonth.split('-').map(Number);
     const d = new Date(y, m - 1 + delta, 1);
-    const ny = d.getFullYear();
-    const nm = String(d.getMonth() + 1).padStart(2, '0');
-    setSelectedMonth(`${ny}-${nm}`);
+    setSelectedMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
   };
 
-  const monthLabel = useMemo(() => {
-    if (selectedMonth === 'all') return 'All Time Records';
-    const [y, m] = selectedMonth.split('-').map(Number);
-    const d = new Date(y, m - 1, 1);
-    return d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-  }, [selectedMonth]);
+  const { label: monthLabel, daysInMonth, dayOfMonth, isCurrentMonth } = getMonthMeta(selectedMonth);
 
-  /* Aggregations for Active Month */
+  /* Expenses scoped to selected period + previous month baseline */
   const monthExpenses = useMemo(() => {
-    if (selectedMonth === 'all') return personal_expenses || [];
-    return (personal_expenses || []).filter(e => e.date && e.date.startsWith(selectedMonth));
+    if (selectedMonth === 'all') return personal_expenses;
+    return personal_expenses.filter(e => (e.date || '').startsWith(selectedMonth));
   }, [personal_expenses, selectedMonth]);
 
-  /* Member-wise Month Allotment Analytics */
-  const memberAllotmentStats = useMemo(() => {
-    const map = {};
-    // Seed members
-    family_members.forEach(m => {
-      map[m.id] = {
-        member: m,
-        totalDrawn: 0,
-        count: 0
-      };
-    });
+  const prevMonthSpend = useMemo(() => {
+    if (selectedMonth === 'all') return 0;
+    const prevYm = getPrevMonth(selectedMonth);
+    return personal_expenses
+      .filter(e => (e.date || '').startsWith(prevYm))
+      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+  }, [personal_expenses, selectedMonth]);
 
-    let householdGeneral = 0;
-    let householdGeneralCount = 0;
-
-    monthExpenses.forEach(e => {
-      const amt = Number(e.amount || 0);
-      if (e.member_id && map[e.member_id]) {
-        map[e.member_id].totalDrawn = r2(map[e.member_id].totalDrawn + amt);
-        map[e.member_id].count += 1;
-      } else {
-        householdGeneral = r2(householdGeneral + amt);
-        householdGeneralCount += 1;
-      }
-    });
-
-    const membersList = Object.values(map).map(item => {
-      const target = Number(item.member.monthly_allowance || 0);
-      const ratio = target > 0 ? (item.totalDrawn / target) : 0;
-      const pct = Math.min(100, Math.round(ratio * 100));
-      const remaining = Math.max(0, r2(target - item.totalDrawn));
-      return {
-        ...item,
-        target,
-        ratio,
-        pct,
-        remaining,
-        isOver: item.totalDrawn > target && target > 0
-      };
-    });
-
-    return {
-      membersList,
-      householdGeneral,
-      householdGeneralCount,
-      totalAllowanceTarget: r2(family_members.reduce((sum, m) => sum + Number(m.monthly_allowance || 0), 0))
-    };
-  }, [family_members, monthExpenses]);
-
-  /* Filtered Records */
+  /* Filtered ledger rows */
   const filteredExpenses = useMemo(() => {
-    return (personal_expenses || []).filter(item => {
-      // Month
-      if (selectedMonth !== 'all' && (!item.date || !item.date.startsWith(selectedMonth))) {
-        return false;
-      }
-      // Member Filter
-      if (memberFilter !== 'all') {
-        if (memberFilter === 'household') {
-          if (item.member_id && item.member_id !== 'all' && item.member_id !== 'household') return false;
-        } else {
-          if (item.member_id !== memberFilter) return false;
+    return monthExpenses
+      .filter(e => {
+        if (categoryFilter !== 'all' && e.category !== categoryFilter) return false;
+        if (fundingFilter !== 'all') {
+          const src = e.funding_source || (e.payment_method === 'cash' ? 'shop_cash' : 'shop_bank');
+          if (src !== fundingFilter) return false;
         }
-      }
-      // Category
-      if (categoryFilter !== 'all' && item.category !== categoryFilter) {
-        return false;
-      }
-      // Funding
-      if (fundingFilter !== 'all') {
-        const itemFunding = item.funding_source || (item.payment_method === 'cash' ? 'shop_cash' : 'shop_bank');
-        if (itemFunding !== fundingFilter) return false;
-      }
-      // Search
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
-        const catMatch = (item.category || '').toLowerCase().includes(q);
-        const payeeMatch = (item.paid_to || '').toLowerCase().includes(q);
-        const noteMatch = (item.note || '').toLowerCase().includes(q);
-        const memberMatch = (item.member_name || '').toLowerCase().includes(q);
-        if (!catMatch && !payeeMatch && !noteMatch && !memberMatch) return false;
-      }
-      return true;
-    }).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.created_at || '').localeCompare(a.created_at || ''));
-  }, [personal_expenses, selectedMonth, memberFilter, categoryFilter, fundingFilter, searchQuery]);
+        if (memberFilter !== 'all') {
+          if (memberFilter === 'household') {
+            if (e.member_id && e.member_id !== 'all') return false;
+          } else if (e.member_id !== memberFilter) {
+            return false;
+          }
+        }
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase().trim();
+          const matchCat = (e.category || '').toLowerCase().includes(q);
+          const matchNote = (e.note || '').toLowerCase().includes(q);
+          const matchPayee = (e.paid_to || '').toLowerCase().includes(q);
+          const matchMember = (e.member_name || '').toLowerCase().includes(q);
+          if (!matchCat && !matchNote && !matchPayee && !matchMember) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  }, [monthExpenses, categoryFilter, fundingFilter, memberFilter, searchQuery]);
 
-  const totalMonthSpend = useMemo(() => {
-    return r2(monthExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0));
-  }, [monthExpenses]);
+  /* Aggregations */
+  const totalMonthSpend = useMemo(
+    () => r2(monthExpenses.reduce((s, e) => s + Number(e.amount || 0), 0)),
+    [monthExpenses]
+  );
 
-  const shopCashOutflow = useMemo(() => {
-    return r2(monthExpenses
-      .filter(e => e.funding_source === 'shop_cash' || (!e.funding_source && e.payment_method === 'cash'))
-      .reduce((sum, e) => sum + Number(e.amount || 0), 0));
-  }, [monthExpenses]);
+  const momDeltaText = useMemo(() => {
+    if (selectedMonth === 'all') return `${monthExpenses.length} total entries`;
+    if (prevMonthSpend <= 0) return `${monthExpenses.length} entries this month`;
+    const pct = Math.round(((totalMonthSpend - prevMonthSpend) / prevMonthSpend) * 100);
+    const sign = pct > 0 ? '+' : '';
+    return `${sign}${pct}% vs last month (${fmt(prevMonthSpend)})`;
+  }, [selectedMonth, prevMonthSpend, totalMonthSpend, monthExpenses.length]);
 
-  const shopBankOutflow = useMemo(() => {
-    return r2(monthExpenses
-      .filter(e => e.funding_source === 'shop_bank' || (!e.funding_source && (e.payment_method === 'online' || e.payment_method === 'bank')))
-      .reduce((sum, e) => sum + Number(e.amount || 0), 0));
-  }, [monthExpenses]);
+  const shopCashOutflow = useMemo(
+    () => r2(monthExpenses.filter(e => (e.funding_source || (e.payment_method === 'cash' ? 'shop_cash' : 'shop_bank')) === 'shop_cash').reduce((s, e) => s + Number(e.amount || 0), 0)),
+    [monthExpenses]
+  );
+
+  const shopBankOutflow = useMemo(
+    () => r2(monthExpenses.filter(e => (e.funding_source || (e.payment_method === 'cash' ? 'shop_cash' : 'shop_bank')) === 'shop_bank').reduce((s, e) => s + Number(e.amount || 0), 0)),
+    [monthExpenses]
+  );
+
+  const personalFundOutflow = useMemo(
+    () => r2(monthExpenses.filter(e => e.funding_source === 'personal').reduce((s, e) => s + Number(e.amount || 0), 0)),
+    [monthExpenses]
+  );
 
   const totalShopDrawings = r2(shopCashOutflow + shopBankOutflow);
+  const dailyRunRate = dayOfMonth > 0 ? r2(totalMonthSpend / dayOfMonth) : totalMonthSpend;
 
-  /* Budget Metrics */
-  const budgetRatio = personal_budget > 0 ? (totalMonthSpend / personal_budget) : 0;
+  const budgetRatio = personal_budget > 0 ? totalMonthSpend / personal_budget : 0;
   const budgetPercent = Math.min(100, Math.round(budgetRatio * 100));
-  const budgetRemaining = Math.max(0, r2(personal_budget - totalMonthSpend));
+  const budgetRemaining = r2(personal_budget - totalMonthSpend);
 
-  // Current month day progress
-  const { daysInMonth, dayOfMonth, isCurrentMonth } = useMemo(() => {
-    const cur = today();
-    const curYM = cur.slice(0, 7);
-    const isCur = selectedMonth === curYM;
-    const [y, m] = (selectedMonth === 'all' ? curYM : selectedMonth).split('-').map(Number);
-    const dInM = new Date(y, m, 0).getDate();
-    const dOfM = isCur ? Number(cur.slice(8, 10)) : dInM;
-    return { daysInMonth: dInM, dayOfMonth: dOfM, isCurrentMonth: isCur };
-  }, [selectedMonth]);
+  /* Fixed Recurring Monthly Bills status for the active/selected month */
+  const activeMonthForBills = selectedMonth === 'all' ? today().slice(0, 7) : selectedMonth;
+  const recurringStatus = useMemo(() => {
+    const billsForMonth = personal_expenses.filter(e => (e.date || '').startsWith(activeMonthForBills));
+    const items = (personal_recurring || []).map(rec => {
+      const matchedPayment = billsForMonth.find(e => e.recurring_id === rec.id) || null;
+      return {
+        ...rec,
+        paidExpense: matchedPayment,
+        isPaid: Boolean(matchedPayment),
+      };
+    });
+    const paidCount = items.filter(i => i.isPaid).length;
+    const totalExpected = r2(items.reduce((s, i) => s + Number(i.amount || 0), 0));
+    const remainingDue = r2(items.filter(i => !i.isPaid).reduce((s, i) => s + Number(i.amount || 0), 0));
+    return { items, paidCount, totalCount: items.length, totalExpected, remainingDue };
+  }, [personal_recurring, personal_expenses, activeMonthForBills]);
 
-  const dailyRunRate = dayOfMonth > 0 ? r2(totalMonthSpend / dayOfMonth) : 0;
+  /* Family Members Spend Breakdown */
+  const memberAllotmentStats = useMemo(() => {
+    const map = {};
+    family_members.forEach(m => {
+      map[m.id] = { member: m, totalDrawn: 0, count: 0 };
+    });
+    let generalTotal = 0;
+    monthExpenses.forEach(e => {
+      if (e.member_id && map[e.member_id]) {
+        map[e.member_id].totalDrawn = r2(map[e.member_id].totalDrawn + Number(e.amount || 0));
+        map[e.member_id].count += 1;
+      } else {
+        generalTotal = r2(generalTotal + Number(e.amount || 0));
+      }
+    });
+    const membersList = Object.values(map).map(item => {
+      const target = Number(item.member.monthly_allowance || 0);
+      const pct = target > 0 ? Math.min(100, Math.round((item.totalDrawn / target) * 100)) : 0;
+      const remaining = target > 0 ? r2(target - item.totalDrawn) : 0;
+      return { ...item, target, pct, remaining, isOver: target > 0 && item.totalDrawn > target };
+    });
+    const totalAllowanceTarget = r2(family_members.reduce((s, m) => s + Number(m.monthly_allowance || 0), 0));
+    return { membersList, generalTotal, totalAllowanceTarget };
+  }, [family_members, monthExpenses]);
 
-  /* Category Distribution Breakdown */
+  /* Category Breakdown */
   const categoryBreakdown = useMemo(() => {
     const map = {};
     monthExpenses.forEach(e => {
-      const cat = e.category || 'Other Household Misc';
+      const cat = e.category || 'Other Personal';
       if (!map[cat]) map[cat] = { category: cat, total: 0, count: 0 };
       map[cat].total = r2(map[cat].total + Number(e.amount || 0));
       map[cat].count += 1;
     });
     return Object.values(map)
-      .map(item => ({
-        ...item,
-        pct: totalMonthSpend > 0 ? Math.round((item.total / totalMonthSpend) * 100) : 0
-      }))
+      .map(c => ({ ...c, pct: totalMonthSpend > 0 ? Math.round((c.total / totalMonthSpend) * 100) : 0 }))
       .sort((a, b) => b.total - a.total);
   }, [monthExpenses, totalMonthSpend]);
 
-  const topCategory = categoryBreakdown[0] || null;
-
-  /* CSV Export */
-  const handleExportCSV = () => {
-    if (!filteredExpenses.length) {
-      toast.error('No records to export');
+  /* Quick-entry save */
+  const handleQuickSave = async (e) => {
+    e.preventDefault();
+    if (!quickForm.amount || Number(quickForm.amount) <= 0) {
+      toast('Enter a valid amount', 'error');
+      quickAmountRef.current?.focus();
       return;
     }
-    const headers = ['Date', 'Category', 'Family Member', 'Amount', 'Funding Source', 'Paid To', 'Notes', 'Created At'];
-    const rows = filteredExpenses.map(e => [
-      e.date,
-      `"${e.category || ''}"`,
-      `"${e.member_name || 'Whole Family'}"`,
-      e.amount,
-      `"${e.funding_source || e.payment_method || ''}"`,
-      `"${(e.paid_to || '').replace(/"/g, '""')}"`,
-      `"${(e.note || '').replace(/"/g, '""')}"`,
-      e.created_at || ''
-    ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Personal_Expenses_${selectedMonth}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success('CSV exported successfully');
+    const matchedMember = family_members.find(m => m.id === quickForm.member_id);
+    setSavingQuick(true);
+    const res = await addPersonalExpense({
+      category: quickForm.category,
+      amount: quickForm.amount,
+      date: quickForm.date || today(),
+      funding_source: quickForm.funding_source,
+      payment_method: quickForm.funding_source === 'shop_bank' ? 'online' : 'cash',
+      member_id: quickForm.member_id,
+      member_name: matchedMember ? `${matchedMember.name} (${matchedMember.relation})` : 'Whole Family',
+      paid_to: quickForm.paid_to || (matchedMember ? matchedMember.name : ''),
+      note: quickForm.note,
+    });
+    setSavingQuick(false);
+    if (res?.error) {
+      toast(res.error, 'error');
+      return;
+    }
+    toast(`Logged ${fmt(quickForm.amount)} under ${quickForm.category}`, 'success');
+    setQuickForm(f => ({ ...f, amount: '', paid_to: '', note: '' }));
+    quickAmountRef.current?.focus();
+  };
+
+  /* Focus inline quick entry with a preset category or member */
+  const primeQuickEntry = ({ category, memberId, fundingSource, paidTo }) => {
+    setActiveSubTab('expenses');
+    setQuickForm(f => ({
+      ...f,
+      ...(category ? { category } : {}),
+      ...(memberId ? { member_id: memberId } : {}),
+      ...(fundingSource ? { funding_source: fundingSource } : {}),
+      ...(paidTo !== undefined ? { paid_to: paidTo } : {}),
+    }));
+    setTimeout(() => quickAmountRef.current?.focus(), 40);
+  };
+
+  /* Pay recurring bill in 1 click */
+  const handlePayRecurring = async (rec) => {
+    const matchedMember = family_members.find(m => m.id === rec.member_id);
+    const defaultDate = activeMonthForBills === today().slice(0, 7)
+      ? today()
+      : `${activeMonthForBills}-${String(Math.min(28, rec.due_day || 5)).padStart(2, '0')}`;
+
+    const res = await addPersonalExpense({
+      category: rec.category,
+      amount: rec.amount,
+      date: defaultDate,
+      funding_source: rec.funding_source || 'shop_cash',
+      payment_method: rec.funding_source === 'shop_bank' ? 'online' : 'cash',
+      member_id: rec.member_id || 'all',
+      member_name: matchedMember ? `${matchedMember.name} (${matchedMember.relation})` : (rec.member_name || 'Whole Family'),
+      paid_to: rec.paid_to || rec.title,
+      note: `${rec.title} (Fixed monthly bill)`,
+      recurring_id: rec.id,
+    });
+    if (res?.error) toast(res.error, 'error');
+    else toast(`Paid ${rec.title} (${fmt(rec.amount)})`, 'success');
+  };
+
+  /* Load starter fixed household bills */
+  const handleLoadCommonBills = async () => {
+    for (const tpl of COMMON_RECURRING_BILLS) {
+      await addPersonalRecurring(tpl);
+    }
+    toast('Added common monthly household bills', 'success');
+  };
+
+  /* Edit existing expense */
+  const handleOpenEditExpense = (item) => {
+    setEditingExpenseId(item.id);
+    setEditForm({
+      category: item.category || 'Ration & Groceries',
+      amount: String(item.amount || ''),
+      date: item.date || today(),
+      funding_source: item.funding_source || (item.payment_method === 'cash' ? 'shop_cash' : 'shop_bank'),
+      member_id: item.member_id || 'all',
+      member_name: item.member_name || 'Whole Family',
+      paid_to: item.paid_to || '',
+      note: item.note || '',
+    });
+    setEditModalOpen(true);
+  };
+
+  const handleSaveEditExpense = async (e) => {
+    e.preventDefault();
+    if (!editingExpenseId) return;
+    const matchedMember = family_members.find(m => m.id === editForm.member_id);
+    const res = await updatePersonalExpense(editingExpenseId, {
+      category: editForm.category,
+      amount: editForm.amount,
+      date: editForm.date,
+      funding_source: editForm.funding_source,
+      member_id: editForm.member_id,
+      member_name: matchedMember ? `${matchedMember.name} (${matchedMember.relation})` : 'Whole Family',
+      paid_to: editForm.paid_to,
+      note: editForm.note,
+    });
+    if (res?.error) toast(res.error, 'error');
+    else {
+      toast('Expense updated', 'success');
+      setEditModalOpen(false);
+    }
+  };
+
+  const handleDelete = async (id, amt, cat) => {
+    if (!window.confirm(`Delete ${fmt(amt)} entry for "${cat}"?`)) return;
+    const res = await deletePersonalExpense(id);
+    if (res?.error) toast(res.error, 'error');
+    else toast('Expense entry deleted', 'info');
+  };
+
+  /* Recurring Bill Modal handlers */
+  const handleOpenRecurringModal = (rec = null) => {
+    if (rec) {
+      setEditingRecurring(rec);
+      setRecurringForm({
+        title: rec.title || '',
+        category: rec.category || 'House Rent & Society',
+        amount: String(rec.amount || ''),
+        funding_source: rec.funding_source || 'shop_bank',
+        member_id: rec.member_id || 'all',
+        paid_to: rec.paid_to || '',
+        due_day: rec.due_day || 5,
+      });
+    } else {
+      setEditingRecurring(null);
+      setRecurringForm({
+        title: '',
+        category: 'House Rent & Society',
+        amount: '',
+        funding_source: 'shop_bank',
+        member_id: 'all',
+        paid_to: '',
+        due_day: 5,
+      });
+    }
+    setRecurringModalOpen(true);
+  };
+
+  const handleSaveRecurring = async (e) => {
+    e.preventDefault();
+    const matchedMember = family_members.find(m => m.id === recurringForm.member_id);
+    const payload = {
+      ...recurringForm,
+      member_name: matchedMember ? `${matchedMember.name} (${matchedMember.relation})` : 'Whole Family',
+    };
+    const res = editingRecurring
+      ? await updatePersonalRecurring(editingRecurring.id, payload)
+      : await addPersonalRecurring(payload);
+
+    if (res?.error) toast(res.error, 'error');
+    else {
+      toast(editingRecurring ? 'Fixed bill updated' : 'Fixed bill saved', 'success');
+      setRecurringModalOpen(false);
+    }
+  };
+
+  /* Family Member Modal handlers */
+  const handleOpenMemberModal = (member = null) => {
+    if (member) {
+      setEditingMember(member);
+      setMemberForm({
+        name: member.name || '',
+        relation: member.relation || 'Spouse',
+        monthly_allowance: member.monthly_allowance || '',
+        phone: member.phone || '',
+        notes: member.notes || '',
+        color: member.color || '#2563eb',
+      });
+    } else {
+      setEditingMember(null);
+      setMemberForm({
+        name: '',
+        relation: 'Spouse',
+        monthly_allowance: '',
+        phone: '',
+        notes: '',
+        color: COLOR_PALETTE[family_members.length % COLOR_PALETTE.length],
+      });
+    }
+    setMemberModalOpen(true);
+  };
+
+  const handleSaveMember = async (e) => {
+    e.preventDefault();
+    const res = editingMember
+      ? await updateFamilyMember(editingMember.id, memberForm)
+      : await addFamilyMember(memberForm);
+    if (res?.error) toast(res.error, 'error');
+    else {
+      toast(editingMember ? `Updated ${memberForm.name}` : `Added ${memberForm.name}`, 'success');
+      setMemberModalOpen(false);
+    }
+  };
+
+  const handleDeleteMember = async (id, name) => {
+    if (!window.confirm(`Remove "${name}" from family allowances? Existing ledger entries stay intact.`)) return;
+    const res = await deleteFamilyMember(id);
+    if (res?.error) toast(res.error, 'error');
+    else toast(`Removed ${name}`, 'info');
+  };
+
+  const handleSaveBudget = async () => {
+    const val = Number(budgetInput || 0);
+    if (val < 0) return;
+    await updatePersonalBudget(val);
+    toast(`Monthly budget updated to ${fmt(val)}`, 'success');
+    setBudgetModalOpen(false);
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {/* ── Top Header Banner ────────────────────────────────────────── */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {/* Top Action & Period Control Bar (No redundant Export or Duplicate Title) */}
       <div style={{
         display: 'flex',
-        flexWrap: 'wrap',
         alignItems: 'center',
         justifyContent: 'space-between',
+        flexWrap: 'wrap',
         gap: 12,
-        padding: '16px 20px',
+        padding: '10px 14px',
         background: 'var(--surf)',
-        borderRadius: 'var(--r-md)',
+        borderRadius: 'var(--r)',
         border: '1px solid var(--bor)',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        {/* View Switcher + Period Stepper */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <div style={{
-            width: 44,
-            height: 44,
-            borderRadius: 12,
-            background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(59, 130, 246, 0.15))',
-            color: 'var(--grn)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            border: '1px solid rgba(16, 185, 129, 0.25)'
+            display: 'inline-flex',
+            background: 'var(--surf2)',
+            padding: 3,
+            borderRadius: 'var(--r-sm)',
+            border: '1px solid var(--bor)',
           }}>
-            <Home size={22} strokeWidth={2.2} />
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('expenses')}
+              className="btn btn-ghost"
+              style={{
+                height: 28,
+                fontSize: 12.5,
+                fontWeight: activeSubTab === 'expenses' ? 600 : 500,
+                padding: '0 12px',
+                borderRadius: 6,
+                background: activeSubTab === 'expenses' ? 'var(--surf)' : 'transparent',
+                color: activeSubTab === 'expenses' ? 'var(--acc)' : 'var(--tx2)',
+                border: activeSubTab === 'expenses' ? '1px solid var(--bor)' : '1px solid transparent',
+              }}
+            >
+              Expenses &amp; Bills
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('members')}
+              className="btn btn-ghost"
+              style={{
+                height: 28,
+                fontSize: 12.5,
+                fontWeight: activeSubTab === 'members' ? 600 : 500,
+                padding: '0 12px',
+                borderRadius: 6,
+                background: activeSubTab === 'members' ? 'var(--surf)' : 'transparent',
+                color: activeSubTab === 'members' ? 'var(--acc)' : 'var(--tx2)',
+                border: activeSubTab === 'members' ? '1px solid var(--bor)' : '1px solid transparent',
+              }}
+            >
+              Family Members ({family_members.length})
+            </button>
           </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: 'var(--tx)', letterSpacing: '-0.02em' }}>
-                Personal Expenses &amp; Family Allotments
-              </h1>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ width: 28, height: 28, padding: 0 }}
+              onClick={() => changeMonth(-1)}
+              title="Previous Month"
+            >
+              <ChevronLeft size={15} strokeWidth={1.5} />
+            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 500, fontSize: 13.5, color: 'var(--tx)', minWidth: 130, justifyContent: 'center' }}>
+              <Calendar size={14} strokeWidth={1.5} style={{ color: 'var(--tx2)' }} />
+              <span>{monthLabel}</span>
             </div>
-            <div style={{ fontSize: 12.5, color: 'var(--tx2)', marginTop: 2 }}>
-              Household expenses and family member allowances funded from shop drawings.
-            </div>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ width: 28, height: 28, padding: 0 }}
+              onClick={() => changeMonth(1)}
+              title="Next Month"
+            >
+              <ChevronRight size={15} strokeWidth={1.5} />
+            </button>
+            {selectedMonth !== today().slice(0, 7) && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                style={{ fontSize: 12, padding: '0 8px', height: 28, color: 'var(--acc)' }}
+                onClick={() => setSelectedMonth(today().slice(0, 7))}
+              >
+                Current month
+              </button>
+            )}
+            {selectedMonth !== 'all' && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                style={{ fontSize: 12, padding: '0 8px', height: 28, color: 'var(--tx2)' }}
+                onClick={() => setSelectedMonth('all')}
+              >
+                All time
+              </button>
+            )}
           </div>
         </div>
 
+        {/* Right Utility Actions */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 12, color: 'var(--tx2)', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums', marginRight: 4 }}>
+            {isCurrentMonth
+              ? `Day ${dayOfMonth}/${daysInMonth} · ${fmt(dailyRunRate)}/day`
+              : `${monthExpenses.length} entries`}
+          </span>
           <Btn
-            v="sec"
+            v="ghost"
             sz="sm"
-            icon={<UserPlus size={13} />}
-            onClick={() => handleOpenMemberModal()}
-            title="Add a new family member to track personal allowances"
+            icon={<Repeat size={13} strokeWidth={1.5} />}
+            onClick={() => handleOpenRecurringModal()}
           >
-            Add Family Member
+            Add Fixed Bill
           </Btn>
           <Btn
-            v="sec"
+            v="ghost"
             sz="sm"
-            icon={<Settings2 size={13} />}
-            onClick={() => { setBudgetInput(personal_budget); setBudgetModalOpen(true); }}
-            title="Configure monthly household budget target"
+            icon={<Settings2 size={13} strokeWidth={1.5} />}
+            onClick={() => {
+              setBudgetInput(personal_budget);
+              setBudgetModalOpen(true);
+            }}
           >
-            Budget: ₹{personal_budget.toLocaleString('en-IN')}
-          </Btn>
-          <Btn
-            v="sec"
-            sz="sm"
-            icon={<Download size={13} />}
-            onClick={handleExportCSV}
-            title="Download CSV report of household expenses"
-          >
-            Export CSV
+            Budget
           </Btn>
           <Btn
             v="pri"
             sz="sm"
-            icon={<Plus size={15} strokeWidth={2.5} />}
-            onClick={() => handleOpenAdd()}
-            style={{ fontWeight: 700 }}
+            icon={<UserPlus size={13} strokeWidth={1.5} />}
+            onClick={() => handleOpenMemberModal()}
           >
-            Record Expense
-          </Btn>
-        </div>
-      </div>
-
-      {/* ── Sub Navigation Tabs (Expenses vs Family Members) ─────────── */}
-      <div style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 6,
-        background: 'var(--surf2)',
-        padding: 4,
-        borderRadius: 'var(--r-sm)',
-        border: '1px solid var(--bor)',
-        width: 'fit-content'
-      }}>
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('expenses')}
-          className="btn btn-ghost"
-          style={{
-            fontSize: 12.5,
-            fontWeight: 700,
-            padding: '6px 14px',
-            borderRadius: 'var(--r-sm)',
-            background: activeSubTab === 'expenses' ? 'var(--surf)' : 'transparent',
-            boxShadow: activeSubTab === 'expenses' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-            color: activeSubTab === 'expenses' ? 'var(--acc)' : 'var(--tx2)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6
-          }}
-        >
-          <Home size={14} />
-          <span>Expenses Ledger</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('members')}
-          className="btn btn-ghost"
-          style={{
-            fontSize: 12.5,
-            fontWeight: 700,
-            padding: '6px 14px',
-            borderRadius: 'var(--r-sm)',
-            background: activeSubTab === 'members' ? 'var(--surf)' : 'transparent',
-            boxShadow: activeSubTab === 'members' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-            color: activeSubTab === 'members' ? 'var(--acc)' : 'var(--tx2)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6
-          }}
-        >
-          <Users size={14} />
-          <span>Family Members ({family_members.length})</span>
-        </button>
-      </div>
-
-      {/* ── Month Selector Bar ───────────────────────────────────────── */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: 12,
-        padding: '8px 14px',
-        background: 'var(--surf2)',
-        borderRadius: 'var(--r-sm)',
-        border: '1px solid var(--bor)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            style={{ width: 28, height: 28, padding: 0 }}
-            onClick={() => changeMonth(-1)}
-            title="Previous Month"
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 14, color: 'var(--tx)' }}>
-            <Calendar size={15} style={{ color: 'var(--acc)' }} />
-            <span>{monthLabel}</span>
-          </div>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            style={{ width: 28, height: 28, padding: 0 }}
-            onClick={() => changeMonth(1)}
-            title="Next Month"
-          >
-            <ChevronRight size={16} />
-          </button>
-          {selectedMonth !== today().slice(0, 7) && (
-            <button
-              type="button"
-              className="btn btn-ghost"
-              style={{ fontSize: 11, padding: '3px 8px', height: 'auto', color: 'var(--acc)', fontWeight: 700 }}
-              onClick={() => setSelectedMonth(today().slice(0, 7))}
-            >
-              This Month
-            </button>
-          )}
-          {selectedMonth !== 'all' && (
-            <button
-              type="button"
-              className="btn btn-ghost"
-              style={{ fontSize: 11, padding: '3px 8px', height: 'auto', color: 'var(--tx3)' }}
-              onClick={() => setSelectedMonth('all')}
-            >
-              View All
-            </button>
-          )}
-        </div>
-
-        <div style={{ fontSize: 12, color: 'var(--tx2)', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums' }}>
-          {isCurrentMonth ? (
-            <span>Day <strong>{dayOfMonth}</strong> of {daysInMonth} · Run rate <strong>{fmt(dailyRunRate)}/day</strong></span>
-          ) : (
-            <span>Month Totals · <strong>{monthExpenses.length}</strong> transactions</span>
-          )}
-        </div>
-      </div>
-
-      {/* ════════════════════════════════════════════════════════════════
-          FAMILY MEMBERS STRIP / ALLOTMENT CARDS
-          ════════════════════════════════════════════════════════════════ */}
-      <Card style={{ padding: '16px 18px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div style={{ fontWeight: 800, fontSize: 14, color: 'var(--tx)' }}>
-              Family Member Monthly Allowances
-            </div>
-            <Badge v="blu">
-              Target: ₹{memberAllotmentStats.totalAllowanceTarget.toLocaleString('en-IN')}/mo
-            </Badge>
-          </div>
-          <Btn v="ghost" sz="sm" icon={<UserPlus size={13} />} onClick={() => handleOpenMemberModal()}>
             Add Member
           </Btn>
         </div>
+      </div>
 
-        {family_members.length === 0 ? (
-          <div style={{
-            padding: '24px 16px',
-            textAlign: 'center',
-            background: 'var(--surf2)',
-            borderRadius: 'var(--r-sm)',
-            border: '1px dashed var(--bor)'
-          }}>
-            <Users size={28} style={{ color: 'var(--tx3)', margin: '0 auto 8px', display: 'block' }} />
-            <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--tx)' }}>No family members added yet</div>
-            <div style={{ fontSize: 12, color: 'var(--tx2)', maxWidth: 420, margin: '4px auto 12px' }}>
-              Add family members to allocate monthly allowances and track their personal shop withdrawals.
-            </div>
-            <Btn v="pri" sz="sm" icon={<UserPlus size={14} />} onClick={() => handleOpenMemberModal()}>
-              Add Family Member
-            </Btn>
-          </div>
-        ) : (
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
-            gap: 12
-          }}>
-            {memberAllotmentStats.membersList.map(({ member, totalDrawn, count, target, pct, remaining, isOver }) => {
-              const initials = member.name.slice(0, 2).toUpperCase();
-              return (
-                <div
-                  key={member.id}
-                  style={{
-                    padding: '12px 14px',
-                    borderRadius: 'var(--r-sm)',
-                    border: `1.5px solid ${memberFilter === member.id ? 'var(--acc)' : 'var(--bor)'}`,
-                    background: memberFilter === member.id ? 'var(--acb)' : 'var(--surf2)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 8,
-                    position: 'relative',
-                    transition: 'border-color 0.15s ease'
-                  }}
-                >
-                  {/* Member Top Row */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <div style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 99,
-                        background: member.color || '#3b82f6',
-                        color: '#fff',
-                        fontWeight: 800,
-                        fontSize: 12,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}>
-                        {initials}
-                      </div>
-                      <div>
-                        <div style={{ fontWeight: 800, fontSize: 13, color: 'var(--tx)' }}>{member.name}</div>
-                        <div style={{ fontSize: 10.5, color: 'var(--tx3)', fontWeight: 600 }}>{member.relation}</div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenMemberModal(member)}
-                        className="btn btn-ghost"
-                        style={{ width: 24, height: 24, padding: 0, color: 'var(--tx3)' }}
-                        title="Edit allowance or details"
-                      >
-                        <Edit3 size={12} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Allotment Numbers */}
-                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 2 }}>
-                    <div>
-                      <div style={{ fontSize: 10.5, color: 'var(--tx3)', textTransform: 'uppercase', fontWeight: 700 }}>
-                        Drawn This Month
-                      </div>
-                      <div style={{ fontWeight: 900, fontSize: 15, color: isOver ? 'var(--red)' : 'var(--tx)', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums' }}>
-                        {fmt(totalDrawn)}
-                      </div>
-                    </div>
-
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: 10.5, color: 'var(--tx3)', textTransform: 'uppercase', fontWeight: 700 }}>
-                        Allowance
-                      </div>
-                      <div style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--tx2)', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums' }}>
-                        {target > 0 ? fmt(target) : 'No limit'}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Progress Gauge */}
-                  {target > 0 && (
-                    <div>
-                      <div style={{ height: 4, width: '100%', background: 'var(--bor)', borderRadius: 99, overflow: 'hidden' }}>
-                        <div
-                          style={{
-                            height: '100%',
-                            width: `${pct}%`,
-                            background: isOver ? 'var(--red)' : pct > 80 ? 'var(--ylw)' : (member.color || 'var(--acc)'),
-                            borderRadius: 99
-                          }}
-                        />
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, marginTop: 4, fontWeight: 600, color: isOver ? 'var(--red)' : 'var(--tx3)', fontFamily: 'var(--ffm)' }}>
-                        <span>{pct}% used ({count} withdrawals)</span>
-                        <span>{isOver ? `Over by ${fmt(totalDrawn - target)}` : `${fmt(remaining)} left`}</span>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Quick Allot Button */}
-                  <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenAdd(null, member)}
-                      className="btn btn-pri btn-sm"
-                      style={{
-                        flex: 1,
-                        fontSize: 11,
-                        fontWeight: 700,
-                        padding: '4px 8px',
-                        background: member.color || 'var(--acc)',
-                        borderColor: member.color || 'var(--acc)',
-                        color: '#fff'
-                      }}
-                    >
-                      Allot Cash
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setMemberFilter(memberFilter === member.id ? 'all' : member.id)}
-                      className="btn btn-ghost btn-sm"
-                      style={{
-                        fontSize: 11,
-                        fontWeight: 600,
-                        padding: '4px 8px',
-                        border: '1px solid var(--bor)',
-                        background: memberFilter === member.id ? 'var(--surf)' : 'transparent',
-                        color: memberFilter === member.id ? 'var(--acc)' : 'var(--tx2)'
-                      }}
-                    >
-                      {memberFilter === member.id ? 'Clear Filter' : 'View Ledger'}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Card>
-
-      {/* ── SubTab 1: Expenses Dashboard ────────────────────────────── */}
       {activeSubTab === 'expenses' && (
         <>
-          {/* ── KPI Bento Grid ───────────────────────────────────────── */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
-            gap: 14
-          }}>
-            {/* KPI 1: Month Household Spend */}
+          {/* 4 Aligned Summary Stat Cards */}
+          <div className="kpi-grid">
             <Card style={{ padding: '16px 18px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--tx3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Monthly Household Spend
-                </span>
-                <div style={{ width: 28, height: 28, borderRadius: 8, background: 'rgba(239, 68, 68, 0.1)', color: 'var(--red)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Home size={15} />
-                </div>
+                <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--tx2)' }}>Monthly Household Spend</span>
+                <Home size={15} strokeWidth={1.5} style={{ color: 'var(--tx3)' }} />
               </div>
-              <div style={{ fontSize: 24, fontWeight: 900, color: 'var(--tx)', letterSpacing: '-0.02em', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums' }}>
+              <div style={{ fontSize: 26, fontWeight: 600, color: 'var(--tx)', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums', lineHeight: 1.15 }}>
                 {fmt(totalMonthSpend)}
               </div>
-              <div style={{ fontSize: 11.5, color: 'var(--tx2)', marginTop: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span>{monthExpenses.length} family expenses logged</span>
+              <div style={{ fontSize: 12, color: 'var(--tx2)', marginTop: 8 }}>
+                {momDeltaText}
               </div>
             </Card>
 
-            {/* KPI 2: Budget Burn Gauge */}
             <Card style={{ padding: '16px 18px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--tx3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Family Budget ({budgetPercent}%)
+                <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--tx2)' }}>
+                  Household Budget ({budgetPercent}%)
                 </span>
-                <div style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: 8,
-                  background: budgetRatio > 1 ? 'rgba(239, 68, 68, 0.1)' : 'rgba(16, 185, 129, 0.1)',
-                  color: budgetRatio > 1 ? 'var(--red)' : 'var(--grn)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
-                  <PiggyBank size={15} />
-                </div>
+                <PiggyBank size={15} strokeWidth={1.5} style={{ color: 'var(--tx3)' }} />
               </div>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                <span style={{ fontSize: 24, fontWeight: 900, color: budgetRatio > 1 ? 'var(--red)' : 'var(--tx)', letterSpacing: '-0.02em', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums' }}>
+                <span style={{ fontSize: 26, fontWeight: 600, color: budgetRatio > 1 ? 'var(--red)' : 'var(--tx)', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums', lineHeight: 1.15 }}>
                   {fmt(totalMonthSpend)}
                 </span>
-                <span style={{ fontSize: 12, color: 'var(--tx3)', fontWeight: 600, fontFamily: 'var(--ffm)' }}>
+                <span style={{ fontSize: 12, color: 'var(--tx3)', fontFamily: 'var(--ffm)' }}>
                   / {fmt(personal_budget)}
                 </span>
               </div>
-              <div style={{ marginTop: 8 }}>
-                <div style={{ height: 6, width: '100%', background: 'var(--surf2)', borderRadius: 99, overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      height: '100%',
-                      width: `${budgetPercent}%`,
-                      background: budgetRatio > 1 ? 'var(--red)' : budgetRatio > 0.8 ? 'var(--ylw)' : 'var(--grn)',
-                      transition: 'width 0.3s ease'
-                    }}
-                  />
-                </div>
+              <div style={{ height: 4, width: '100%', background: 'var(--surf2)', borderRadius: 99, overflow: 'hidden', marginTop: 10 }}>
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${budgetPercent}%`,
+                    background: budgetRatio > 1 ? 'var(--red)' : budgetRatio > 0.85 ? 'var(--ylw)' : 'var(--acc)',
+                    borderRadius: 99,
+                  }}
+                />
               </div>
-              <div style={{ fontSize: 11, color: budgetRatio > 1 ? 'var(--red)' : 'var(--tx2)', marginTop: 6, fontWeight: 600 }}>
-                {budgetRatio > 1 ? `⚠️ Over budget by ${fmt(totalMonthSpend - personal_budget)}` : `₹${budgetRemaining.toLocaleString('en-IN')} remaining`}
+              <div style={{ fontSize: 12, color: budgetRatio > 1 ? 'var(--red)' : 'var(--tx2)', marginTop: 6 }}>
+                {budgetRatio > 1
+                  ? `Over budget by ${fmt(totalMonthSpend - personal_budget)}`
+                  : `${fmt(budgetRemaining)} remaining`}
               </div>
             </Card>
 
-            {/* KPI 3: Shop Drawings Impact */}
             <Card style={{ padding: '16px 18px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--tx3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Shop Drawings Outflow
-                </span>
-                <div style={{ width: 28, height: 28, borderRadius: 8, background: 'rgba(59, 130, 246, 0.1)', color: 'var(--blu)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Wallet size={15} />
-                </div>
+                <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--tx2)' }}>Shop Drawings Outflow</span>
+                <Wallet size={15} strokeWidth={1.5} style={{ color: 'var(--tx3)' }} />
               </div>
-              <div style={{ fontSize: 24, fontWeight: 900, color: 'var(--blu)', letterSpacing: '-0.02em', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums' }}>
+              <div style={{ fontSize: 26, fontWeight: 600, color: 'var(--acc)', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums', lineHeight: 1.15 }}>
                 {fmt(totalShopDrawings)}
               </div>
-              <div style={{ fontSize: 11, color: 'var(--tx2)', marginTop: 6, display: 'flex', gap: 8 }}>
-                <span>Till: <strong style={{ fontFamily: 'var(--ffm)' }}>{fmt(shopCashOutflow)}</strong></span>
-                <span>·</span>
-                <span>Bank: <strong style={{ fontFamily: 'var(--ffm)' }}>{fmt(shopBankOutflow)}</strong></span>
+              <div style={{ fontSize: 12, color: 'var(--tx2)', marginTop: 8, fontFamily: 'var(--ffm)' }}>
+                Till {fmt(shopCashOutflow)} · Bank {fmt(shopBankOutflow)}
+                {personalFundOutflow > 0 ? ` · Own ${fmt(personalFundOutflow)}` : ''}
               </div>
             </Card>
 
-            {/* KPI 4: Top Household Category */}
             <Card style={{ padding: '16px 18px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--tx3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Highest Spending Category
-                </span>
-                <div style={{ width: 28, height: 28, borderRadius: 8, background: 'rgba(245, 158, 11, 0.1)', color: 'var(--ylw)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <TrendingUp size={15} />
-                </div>
+                <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--tx2)' }}>Fixed Monthly Bills</span>
+                <Repeat size={15} strokeWidth={1.5} style={{ color: 'var(--tx3)' }} />
               </div>
-              <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--tx)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {topCategory ? topCategory.category : 'No Data Yet'}
+              <div style={{ fontSize: 26, fontWeight: 600, color: 'var(--tx)', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums', lineHeight: 1.15 }}>
+                {recurringStatus.paidCount} / {recurringStatus.totalCount}
               </div>
-              <div style={{ fontSize: 11.5, color: 'var(--tx2)', marginTop: 6 }}>
-                {topCategory ? (
-                  <span><strong style={{ fontFamily: 'var(--ffm)' }}>{fmt(topCategory.total)}</strong> ({topCategory.pct}% of household spend)</span>
-                ) : (
-                  <span>Record daily home expenses</span>
-                )}
+              <div style={{ fontSize: 12, color: 'var(--tx2)', marginTop: 8 }}>
+                {recurringStatus.totalCount === 0
+                  ? 'No recurring bills set up'
+                  : recurringStatus.remainingDue > 0
+                    ? `${fmt(recurringStatus.remainingDue)} unpaid for ${activeMonthForBills}`
+                    : `All fixed bills paid for ${activeMonthForBills}`}
               </div>
             </Card>
           </div>
 
-          {/* ── Quick Action Presets (Indian Household Essentials) ── */}
-          <Card style={{ padding: '14px 18px' }}>
-            <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--tx3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 10 }}>
-              Quick Expense Presets
+          {/* 1-Row Inline Quick Entry Bar (Fast Shop Counter Workflow) */}
+          <Card style={{ padding: '16px 18px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--tx)' }}>
+                Quick Log Personal Expense
+              </div>
+              <span style={{ fontSize: 12, color: 'var(--tx3)' }}>
+                Type amount and press Enter to save directly to drawings ledger
+              </span>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {[
-                { label: '👛 Member Allowance / Pocket Money', cat: 'Member Allowance & Pocket Money' },
-                { label: '🥛 Milk & Dairy', cat: 'Milk & Dairy' },
-                { label: '🌾 Ration & Kirana', cat: 'Ration & Groceries' },
-                { label: '🥬 Sabzi & Mandi', cat: 'Vegetables & Fruits' },
-                { label: '⚡ Home Bijli Bill', cat: 'Electricity, Gas & WiFi' },
-                { label: '📚 School & Tuition', cat: 'School & Education' },
-                { label: '⛽ Petrol / Vehicle', cat: 'Personal Fuel & Travel' },
-                { label: '💊 Medicine & Doctor', cat: 'Family Health & Medical' },
-                { label: '🏠 House Rent', cat: 'House Rent & Society' },
-                { label: '🔥 LPG Gas Cylinder', cat: 'Electricity, Gas & WiFi' },
-                { label: '🧹 Domestic Maid', cat: 'Maid & Domestic Help' },
-              ].map(p => (
-                <button
-                  key={p.label}
-                  type="button"
-                  onClick={() => handleOpenAdd(p.cat)}
-                  className="btn btn-ghost"
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 600,
-                    padding: '6px 12px',
-                    borderRadius: 'var(--r-sm)',
-                    border: '1px solid var(--bor)',
-                    background: 'var(--surf2)'
-                  }}
-                >
-                  {p.label}
-                </button>
-              ))}
+
+            <form
+              onSubmit={handleQuickSave}
+              className="personal-quick-form"
+            >
+              <input
+                ref={quickAmountRef}
+                type="number"
+                step="any"
+                min="1"
+                value={quickForm.amount}
+                onChange={e => setQuickForm(f => ({ ...f, amount: e.target.value }))}
+                placeholder="Amount ₹"
+                aria-label="Expense amount"
+                className="input"
+                style={{ fontFamily: 'var(--ffm)', fontWeight: 600 }}
+              />
+
+              <select
+                value={quickForm.category}
+                onChange={e => setQuickForm(f => ({ ...f, category: e.target.value }))}
+                aria-label="Household category"
+                className="select"
+              >
+                {PERSONAL_CATEGORIES.map(c => (
+                  <option key={c.id} value={c.name}>{c.name}</option>
+                ))}
+              </select>
+
+              <select
+                value={quickForm.member_id}
+                onChange={e => setQuickForm(f => ({ ...f, member_id: e.target.value }))}
+                aria-label="Family member"
+                className="select"
+              >
+                <option value="all">Whole Family</option>
+                {family_members.map(m => (
+                  <option key={m.id} value={m.id}>{m.name} ({m.relation})</option>
+                ))}
+              </select>
+
+              <select
+                value={quickForm.funding_source}
+                onChange={e => setQuickForm(f => ({ ...f, funding_source: e.target.value }))}
+                aria-label="Funding source"
+                className="select"
+              >
+                {FUNDING_SOURCES.map(src => (
+                  <option key={src.id} value={src.id}>{src.label}</option>
+                ))}
+              </select>
+
+              <input
+                type="text"
+                value={quickForm.note}
+                onChange={e => setQuickForm(f => ({ ...f, note: e.target.value }))}
+                placeholder="Paid to / remark"
+                aria-label="Paid to or note"
+                className="input"
+              />
+
+              <input
+                type="date"
+                value={quickForm.date}
+                onChange={e => setQuickForm(f => ({ ...f, date: e.target.value }))}
+                aria-label="Expense date"
+                className="input"
+              />
+
+              <Btn v="pri" sz="md" type="submit" loading={savingQuick} icon={<Plus size={14} strokeWidth={1.5} />}>
+                Log Expense
+              </Btn>
+            </form>
+
+            {/* Flat Category Quick-Select Row (No Emojis) */}
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+              {QUICK_CHIPS.map(catName => {
+                const isSelected = quickForm.category === catName;
+                return (
+                  <button
+                    key={catName}
+                    type="button"
+                    onClick={() => primeQuickEntry({ category: catName })}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 6,
+                      border: `1px solid ${isSelected ? 'var(--acc)' : 'var(--bor)'}`,
+                      background: isSelected ? 'var(--acb)' : 'var(--surf2)',
+                      color: isSelected ? 'var(--acc)' : 'var(--tx2)',
+                      fontSize: 12,
+                      fontWeight: isSelected ? 600 : 400,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {catName}
+                  </button>
+                );
+              })}
             </div>
           </Card>
 
-          {/* ── Category Breakdown Progress Visualization ────────────────── */}
-          {categoryBreakdown.length > 0 && (
-            <Card style={{ padding: '16px 18px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                <div style={{ fontWeight: 800, fontSize: 14 }}>Household Spending Breakdown ({monthLabel})</div>
-                <div style={{ fontSize: 11.5, color: 'var(--tx3)' }}>{categoryBreakdown.length} active categories</div>
+          {/* 1-Click Monthly Recurring Fixed Bills Checklist */}
+          <Card style={{ padding: '16px 18px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--tx)' }}>
+                  Monthly Fixed Bills ({activeMonthForBills})
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--tx2)', marginTop: 2 }}>
+                  Mark rent, milk, maid, tuition, and utilities paid in one click
+                </div>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {categoryBreakdown.slice(0, 6).map(c => {
-                  const meta = PERSONAL_CATEGORIES.find(p => p.name === c.category);
-                  const color = meta?.color || 'var(--acc)';
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                {recurringStatus.totalCount === 0 && (
+                  <Btn v="ghost" sz="sm" onClick={handleLoadCommonBills}>
+                    Load Common Bills
+                  </Btn>
+                )}
+                <Btn v="ghost" sz="sm" icon={<Plus size={13} strokeWidth={1.5} />} onClick={() => handleOpenRecurringModal()}>
+                  New Fixed Bill
+                </Btn>
+              </div>
+            </div>
+
+            {recurringStatus.totalCount === 0 ? (
+              <div style={{
+                padding: '16px',
+                borderRadius: 'var(--r-sm)',
+                border: '1px dashed var(--bor)',
+                background: 'var(--surf2)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 10,
+              }}>
+                <span style={{ fontSize: 12.5, color: 'var(--tx2)' }}>
+                  Pin fixed monthly bills (Rent, Maid, Milk, School Fee) to track Paid vs Pending every month without re-typing.
+                </span>
+                <Btn v="pri" sz="sm" onClick={handleLoadCommonBills}>
+                  Add Common Household Bills
+                </Btn>
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10 }}>
+                {recurringStatus.items.map(rec => {
+                  const srcMeta = FUNDING_SOURCES.find(s => s.id === rec.funding_source) || FUNDING_SOURCES[0];
                   return (
-                    <div key={c.category}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700 }}>
-                          <span style={{ width: 8, height: 8, borderRadius: 2, background: color }} />
-                          <span>{c.category}</span>
-                          <span style={{ fontSize: 10.5, color: 'var(--tx3)', fontWeight: 500 }}>({c.count} items)</span>
+                    <div
+                      key={rec.id}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 'var(--r-sm)',
+                        border: '1px solid var(--bor)',
+                        background: rec.isPaid ? 'var(--surf2)' : 'var(--surf)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--tx)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {rec.title}
+                          </div>
+                          <div style={{ fontSize: 11.5, color: 'var(--tx3)', marginTop: 2 }}>
+                            {rec.category} · Due day {rec.due_day}
+                          </div>
                         </div>
-                        <div style={{ fontWeight: 800, fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums' }}>
-                          {fmt(c.total)} <span style={{ fontSize: 10.5, color: 'var(--tx3)', fontWeight: 600 }}>({c.pct}%)</span>
+                        <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            style={{ width: 24, height: 24, padding: 0, color: 'var(--tx3)' }}
+                            onClick={() => handleOpenRecurringModal(rec)}
+                            title="Edit fixed bill"
+                          >
+                            <Edit3 size={12} strokeWidth={1.5} />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            style={{ width: 24, height: 24, padding: 0, color: 'var(--red)' }}
+                            onClick={() => deletePersonalRecurring(rec.id)}
+                            title="Remove fixed bill"
+                          >
+                            <Trash2 size={12} strokeWidth={1.5} />
+                          </button>
                         </div>
                       </div>
-                      <div style={{ height: 5, width: '100%', background: 'var(--surf2)', borderRadius: 99, overflow: 'hidden' }}>
-                        <div style={{ height: '100%', width: `${c.pct}%`, background: color, borderRadius: 99 }} />
+
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                        <div>
+                          <div style={{ fontSize: 15, fontWeight: 600, fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums', color: 'var(--tx)' }}>
+                            {fmt(rec.amount)}
+                          </div>
+                          <div style={{ fontSize: 11, color: 'var(--tx3)' }}>{srcMeta.short}</div>
+                        </div>
+
+                        {rec.isPaid ? (
+                          <span style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            fontSize: 12,
+                            fontWeight: 500,
+                            color: 'var(--grn)',
+                          }}>
+                            <CheckCircle2 size={14} strokeWidth={1.5} />
+                            Paid {fmtDate(rec.paidExpense.date)}
+                          </span>
+                        ) : (
+                          <Btn
+                            v="acc"
+                            sz="sm"
+                            icon={<Clock size={12} strokeWidth={1.5} />}
+                            onClick={() => handlePayRecurring(rec)}
+                          >
+                            Pay {fmt(rec.amount)}
+                          </Btn>
+                        )}
                       </div>
                     </div>
                   );
                 })}
               </div>
-            </Card>
-          )}
+            )}
+          </Card>
 
-          {/* ── Master Household Expense Ledger ──────────────────────────── */}
+          {/* 2-Column Member Allowances & Category Summary */}
+          <div className="operational-grid">
+            {/* Family Member Allowances */}
+            <Card style={{ padding: '16px 18px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontWeight: 600, fontSize: 14, color: 'var(--tx)' }}>
+                    Family Member Allowances
+                  </span>
+                  {memberAllotmentStats.totalAllowanceTarget > 0 && (
+                    <Badge v="acc">
+                      Target {fmt(memberAllotmentStats.totalAllowanceTarget)}/mo
+                    </Badge>
+                  )}
+                </div>
+                <Btn v="ghost" sz="sm" icon={<UserPlus size={13} strokeWidth={1.5} />} onClick={() => handleOpenMemberModal()}>
+                  Add Member
+                </Btn>
+              </div>
+
+              {family_members.length === 0 ? (
+                <div style={{
+                  padding: '20px 16px',
+                  textAlign: 'center',
+                  background: 'var(--surf2)',
+                  borderRadius: 'var(--r-sm)',
+                  border: '1px dashed var(--bor)',
+                }}>
+                  <div style={{ fontWeight: 500, fontSize: 13, color: 'var(--tx)' }}>No family members added</div>
+                  <div style={{ fontSize: 12, color: 'var(--tx2)', margin: '4px auto 12px', maxWidth: 360 }}>
+                    Track monthly allowances and shop cash withdrawals per family member.
+                  </div>
+                  <Btn v="ghost" sz="sm" icon={<UserPlus size={13} strokeWidth={1.5} />} onClick={() => handleOpenMemberModal()}>
+                    Add Family Member
+                  </Btn>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {memberAllotmentStats.membersList.map(({ member, totalDrawn, count, target, pct, remaining, isOver }) => {
+                    const isFiltered = memberFilter === member.id;
+                    return (
+                      <div
+                        key={member.id}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 'var(--r-sm)',
+                          border: `1px solid ${isFiltered ? 'var(--acc)' : 'var(--bor)'}`,
+                          background: isFiltered ? 'var(--acb)' : 'var(--surf2)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 8,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                            <span style={{
+                              width: 28,
+                              height: 28,
+                              borderRadius: '50%',
+                              background: member.color || 'var(--acc)',
+                              color: '#fff',
+                              fontWeight: 600,
+                              fontSize: 11,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}>
+                              {member.name.slice(0, 2).toUpperCase()}
+                            </span>
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--tx)' }}>{member.name}</div>
+                              <div style={{ fontSize: 11.5, color: 'var(--tx3)' }}>{member.relation} · {count} entries</div>
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <div style={{ textAlign: 'right' }}>
+                              <div style={{ fontWeight: 600, fontSize: 14, color: isOver ? 'var(--red)' : 'var(--tx)', fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums' }}>
+                                {fmt(totalDrawn)}
+                              </div>
+                              <div style={{ fontSize: 11, color: 'var(--tx3)', fontFamily: 'var(--ffm)' }}>
+                                {target > 0 ? `of ${fmt(target)}` : 'No cap'}
+                              </div>
+                            </div>
+                            <Btn
+                              v="ghost"
+                              sz="sm"
+                              onClick={() => primeQuickEntry({
+                                category: 'Member Allowance & Pocket Money',
+                                memberId: member.id,
+                                paidTo: member.name,
+                              })}
+                            >
+                              Allot
+                            </Btn>
+                            <Btn
+                              v={isFiltered ? 'acc' : 'ghost'}
+                              sz="sm"
+                              onClick={() => setMemberFilter(isFiltered ? 'all' : member.id)}
+                            >
+                              {isFiltered ? 'Clear' : 'Filter'}
+                            </Btn>
+                          </div>
+                        </div>
+
+                        {target > 0 && (
+                          <div>
+                            <div style={{ height: 4, width: '100%', background: 'var(--bor)', borderRadius: 99, overflow: 'hidden' }}>
+                              <div
+                                style={{
+                                  height: '100%',
+                                  width: `${pct}%`,
+                                  background: isOver ? 'var(--red)' : pct > 80 ? 'var(--ylw)' : 'var(--acc)',
+                                  borderRadius: 99,
+                                }}
+                              />
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginTop: 4, color: isOver ? 'var(--red)' : 'var(--tx3)', fontFamily: 'var(--ffm)' }}>
+                              <span>{pct}% used</span>
+                              <span>{isOver ? `Over by ${fmt(totalDrawn - target)}` : `${fmt(remaining)} left`}</span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </Card>
+
+            {/* Category Breakdown List */}
+            <Card style={{ padding: '16px 18px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <span style={{ fontWeight: 600, fontSize: 14, color: 'var(--tx)' }}>Spending by Category</span>
+                <span style={{ fontSize: 12, color: 'var(--tx3)' }}>{categoryBreakdown.length} active</span>
+              </div>
+
+              {categoryBreakdown.length === 0 ? (
+                <div style={{ padding: '20px 12px', textAlign: 'center', fontSize: 12.5, color: 'var(--tx3)' }}>
+                  Log an expense above to view category shares.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {categoryBreakdown.slice(0, 6).map(c => (
+                    <div key={c.category}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 4 }}>
+                        <span style={{ fontWeight: 500, color: 'var(--tx)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {c.category} <span style={{ color: 'var(--tx3)', fontSize: 11.5 }}>({c.count})</span>
+                        </span>
+                        <span style={{ fontWeight: 600, fontFamily: 'var(--ffm)', fontVariantNumeric: 'tabular-nums', flexShrink: 0, marginLeft: 8 }}>
+                          {fmt(c.total)} <span style={{ fontSize: 11, color: 'var(--tx3)', fontWeight: 400 }}>({c.pct}%)</span>
+                        </span>
+                      </div>
+                      <div style={{ height: 4, width: '100%', background: 'var(--surf2)', borderRadius: 99, overflow: 'hidden' }}>
+                        <div style={{ height: '100%', width: `${c.pct}%`, background: 'var(--acc)', borderRadius: 99 }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+
+          {/* Household Expense Ledger Table */}
           <Card style={{ padding: 0, overflow: 'hidden' }}>
-            {/* Ledger Header & Filter Controls */}
             <div style={{
               padding: '14px 18px',
               borderBottom: '1px solid var(--bor)',
@@ -1084,56 +1216,56 @@ export default function PersonalExpensesView() {
               flexWrap: 'wrap',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: 12
+              gap: 12,
             }}>
               <div>
-                <div style={{ fontWeight: 800, fontSize: 14, color: 'var(--tx)' }}>
+                <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--tx)' }}>
                   Household Expense Ledger
                 </div>
-                <div style={{ fontSize: 11.5, color: 'var(--tx2)', marginTop: 2 }}>
-                  Showing {filteredExpenses.length} records · Filtered spend: <strong style={{ fontFamily: 'var(--ffm)' }}>{fmt(filteredExpenses.reduce((s, e) => s + Number(e.amount || 0), 0))}</strong>
+                <div style={{ fontSize: 12, color: 'var(--tx2)', marginTop: 2 }}>
+                  {filteredExpenses.length} entries · Filtered total{' '}
+                  <strong style={{ fontFamily: 'var(--ffm)', fontWeight: 600 }}>
+                    {fmt(filteredExpenses.reduce((s, e) => s + Number(e.amount || 0), 0))}
+                  </strong>
                   {memberFilter !== 'all' && (
-                    <span style={{ marginLeft: 6, color: 'var(--acc)', fontWeight: 700 }}>
-                      [Filtered: {memberFilter === 'household' ? 'Whole Household' : family_members.find(m => m.id === memberFilter)?.name}]
+                    <span style={{ marginLeft: 6, color: 'var(--acc)', fontWeight: 500 }}>
+                      ({memberFilter === 'household' ? 'Whole Family' : family_members.find(m => m.id === memberFilter)?.name})
                     </span>
                   )}
                 </div>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                {/* Search Box */}
                 <div style={{ position: 'relative' }}>
-                  <Search size={13} style={{ position: 'absolute', left: 9, top: 9, color: 'var(--tx3)' }} />
+                  <Search size={13} strokeWidth={1.5} style={{ position: 'absolute', left: 9, top: 9, color: 'var(--tx3)' }} />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
-                    placeholder="Search note, payee, member…"
+                    placeholder="Search note or payee"
                     className="input"
-                    style={{ paddingLeft: 28, fontSize: 12, height: 30, width: 170 }}
+                    style={{ paddingLeft: 28, fontSize: 12, height: 32, width: 170 }}
                   />
                 </div>
 
-                {/* Member Filter Dropdown */}
                 <select
                   value={memberFilter}
                   onChange={e => setMemberFilter(e.target.value)}
-                  className="input"
-                  style={{ fontSize: 12, height: 30, padding: '2px 8px', maxWidth: 150, fontWeight: 600 }}
+                  className="select"
+                  style={{ fontSize: 12, height: 32, padding: '2px 8px', width: 'auto', maxWidth: 155 }}
                 >
-                  <option value="all">All Family Members</option>
-                  <option value="household">Whole Household (General)</option>
+                  <option value="all">All Members</option>
+                  <option value="household">Whole Family</option>
                   {family_members.map(m => (
-                    <option key={m.id} value={m.id}>{m.name} ({m.relation})</option>
+                    <option key={m.id} value={m.id}>{m.name}</option>
                   ))}
                 </select>
 
-                {/* Category Dropdown */}
                 <select
                   value={categoryFilter}
                   onChange={e => setCategoryFilter(e.target.value)}
-                  className="input"
-                  style={{ fontSize: 12, height: 30, padding: '2px 8px', maxWidth: 140 }}
+                  className="select"
+                  style={{ fontSize: 12, height: 32, padding: '2px 8px', width: 'auto', maxWidth: 155 }}
                 >
                   <option value="all">All Categories</option>
                   {PERSONAL_CATEGORIES.map(c => (
@@ -1141,12 +1273,11 @@ export default function PersonalExpensesView() {
                   ))}
                 </select>
 
-                {/* Funding Source Filter */}
                 <select
                   value={fundingFilter}
                   onChange={e => setFundingFilter(e.target.value)}
-                  className="input"
-                  style={{ fontSize: 12, height: 30, padding: '2px 8px', maxWidth: 140 }}
+                  className="select"
+                  style={{ fontSize: 12, height: 32, padding: '2px 8px', width: 'auto', maxWidth: 145 }}
                 >
                   <option value="all">All Sources</option>
                   <option value="shop_cash">Shop Cash Till</option>
@@ -1156,16 +1287,14 @@ export default function PersonalExpensesView() {
               </div>
             </div>
 
-            {/* Ledger Table */}
             {filteredExpenses.length === 0 ? (
               <Empty
-                icon={<Home size={36} />}
+                icon={<Home size={32} strokeWidth={1.5} />}
                 title="No personal expenses found"
-                sub="Record your household groceries, school fees, and daily milk to track shop fund outflows."
-                action={<Btn v="pri" sz="sm" onClick={() => handleOpenAdd()}>Record Expense</Btn>}
+                sub="Use Quick Log above to record household groceries, utility bills, or member allowances."
               />
             ) : (
-              <Table headers={['Category', 'Date', 'Family Member', 'Funding Source', 'Paid To', 'Notes', 'Amount', 'Action']} fintech>
+              <Table headers={['Category', 'Date', 'Member', 'Funding Source', 'Paid To / Note', 'Amount', 'Actions']} fintech>
                 {filteredExpenses.map(item => {
                   const catMeta = PERSONAL_CATEGORIES.find(c => c.name === item.category);
                   const fundingMeta = FUNDING_SOURCES.find(f => f.id === item.funding_source) ||
@@ -1174,78 +1303,71 @@ export default function PersonalExpensesView() {
 
                   return (
                     <TR key={item.id}>
-                      {/* Category */}
-                      <TD style={{ fontWeight: 700 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ color: catMeta?.color || 'var(--tx)' }}>
-                            {catMeta?.icon || <Home size={14} />}
+                      <TD style={{ fontWeight: 500, whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span style={{ color: 'var(--tx2)', display: 'inline-flex' }}>
+                            {catMeta?.icon || <Home size={14} strokeWidth={1.5} />}
                           </span>
                           <span>{item.category}</span>
                         </div>
                       </TD>
-
-                      {/* Date */}
-                      <TD style={{ color: 'var(--tx2)', fontSize: 12 }}>
+                      <TD style={{ color: 'var(--tx2)', fontSize: 12, whiteSpace: 'nowrap' }}>
                         {fmtDate(item.date)}
                       </TD>
-
-                      {/* Family Member */}
-                      <TD>
+                      <TD style={{ whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span style={{
-                            width: 18,
-                            height: 18,
-                            borderRadius: 99,
-                            background: matchedMember?.color || '#64748b',
-                            color: '#fff',
-                            fontSize: 9.5,
-                            fontWeight: 800,
+                            width: 20,
+                            height: 20,
+                            borderRadius: '50%',
+                            background: matchedMember?.color || 'var(--surf3)',
+                            color: matchedMember ? '#fff' : 'var(--tx2)',
+                            fontSize: 10,
+                            fontWeight: 600,
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            flexShrink: 0
+                            flexShrink: 0,
                           }}>
                             {(item.member_name || 'F')[0].toUpperCase()}
                           </span>
-                          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--tx)' }}>
+                          <span style={{ fontSize: 12.5, color: 'var(--tx)' }}>
                             {item.member_name || 'Whole Family'}
                           </span>
                         </div>
                       </TD>
-
-                      {/* Funding Source */}
-                      <TD>
-                        <Badge v={fundingMeta.badgeVariant} dot>
-                          {fundingMeta.badge}
+                      <TD style={{ whiteSpace: 'nowrap' }}>
+                        <Badge v={fundingMeta.badgeVariant}>
+                          {fundingMeta.label}
                         </Badge>
                       </TD>
-
-                      {/* Paid To */}
-                      <TD style={{ color: item.paid_to ? 'var(--tx)' : 'var(--tx3)', fontSize: 12, fontWeight: item.paid_to ? 600 : 400 }}>
-                        {item.paid_to || '—'}
+                      <TD style={{ color: 'var(--tx2)', fontSize: 12.5 }}>
+                        {[item.paid_to, item.note].filter(Boolean).join(' · ') || '—'}
                       </TD>
-
-                      {/* Notes */}
-                      <TD style={{ color: 'var(--tx3)', fontSize: 12 }}>
-                        {item.note || '—'}
-                      </TD>
-
-                      {/* Amount */}
-                      <TD right mono style={{ fontWeight: 800, color: 'var(--red)', fontSize: 13.5, fontFamily: 'var(--ffm)' }}>
+                      <TD right mono style={{ fontWeight: 600, color: 'var(--red)', fontSize: 13 }}>
                         {fmt(item.amount)}
                       </TD>
-
-                      {/* Actions */}
-                      <TD right style={{ width: 44 }}>
-                        <button
-                          type="button"
-                          className="btn btn-ghost"
-                          style={{ width: 26, height: 26, padding: 0, color: 'var(--red)' }}
-                          onClick={() => handleDelete(item.id, item.amount, item.category)}
-                          title="Delete record"
-                        >
-                          <Trash2 size={13} />
-                        </button>
+                      <TD right>
+                        <div style={{ display: 'inline-flex', gap: 4 }}>
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            style={{ width: 28, height: 28, padding: 0, color: 'var(--tx2)' }}
+                            onClick={() => handleOpenEditExpense(item)}
+                            title="Edit expense"
+                          >
+                            <Edit3 size={13} strokeWidth={1.5} />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            style={{ width: 28, height: 28, padding: 0, color: 'var(--red)' }}
+                            onClick={() => handleDelete(item.id, item.amount, item.category)}
+                            title="Delete record"
+                          >
+                            <Trash2 size={13} strokeWidth={1.5} />
+                          </button>
+                        </div>
                       </TD>
                     </TR>
                   );
@@ -1256,47 +1378,47 @@ export default function PersonalExpensesView() {
         </>
       )}
 
-      {/* ── SubTab 2: Family Members Management Cockpit ─────────────── */}
+      {/* Family Members Management View */}
       {activeSubTab === 'members' && (
-        <Card style={{ padding: '20px' }}>
+        <Card style={{ padding: 20 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <div>
-              <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--tx)' }}>
+              <div style={{ fontWeight: 600, fontSize: 16, color: 'var(--tx)' }}>
                 Family Members &amp; Allowances
               </div>
               <div style={{ fontSize: 12.5, color: 'var(--tx2)', marginTop: 2 }}>
-                Configure household members, assign monthly allowance budgets, and track individual shop drawings.
+                Set monthly allowance caps and track withdrawals per household member.
               </div>
             </div>
-            <Btn v="pri" sz="sm" icon={<UserPlus size={14} />} onClick={() => handleOpenMemberModal()} style={{ fontWeight: 700 }}>
+            <Btn v="pri" sz="sm" icon={<UserPlus size={14} strokeWidth={1.5} />} onClick={() => handleOpenMemberModal()}>
               Add Family Member
             </Btn>
           </div>
 
           {family_members.length === 0 ? (
             <Empty
-              icon={<Users size={40} />}
+              icon={<Users size={36} strokeWidth={1.5} />}
               title="No family members registered"
-              sub="Add family members to allot personal monthly expense limits and track who withdrew funds from the shop."
+              sub="Add household members to allocate allowance targets and separate personal withdrawals."
               action={<Btn v="pri" sz="sm" onClick={() => handleOpenMemberModal()}>Add Member</Btn>}
             />
           ) : (
             <Table headers={['Member Name', 'Relationship', 'Monthly Allowance', 'Phone', 'Notes', 'Actions']} fintech>
               {family_members.map(m => (
                 <TR key={m.id}>
-                  <TD style={{ fontWeight: 700 }}>
+                  <TD style={{ fontWeight: 500 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: 99,
-                        background: m.color || '#3b82f6',
+                        width: 26,
+                        height: 26,
+                        borderRadius: '50%',
+                        background: m.color || 'var(--acc)',
                         color: '#fff',
-                        fontWeight: 800,
+                        fontWeight: 600,
                         fontSize: 11,
-                        display: 'flex',
+                        display: 'inline-flex',
                         alignItems: 'center',
-                        justifyContent: 'center'
+                        justifyContent: 'center',
                       }}>
                         {m.name.slice(0, 2).toUpperCase()}
                       </span>
@@ -1304,9 +1426,9 @@ export default function PersonalExpensesView() {
                     </div>
                   </TD>
                   <TD>
-                    <Badge v="blu">{m.relation}</Badge>
+                    <Badge v="acc">{m.relation}</Badge>
                   </TD>
-                  <TD mono style={{ fontWeight: 800, fontFamily: 'var(--ffm)' }}>
+                  <TD mono style={{ fontWeight: 600 }}>
                     {m.monthly_allowance > 0 ? fmt(m.monthly_allowance) : 'No limit'}
                   </TD>
                   <TD style={{ color: 'var(--tx2)', fontSize: 12 }}>
@@ -1317,7 +1439,7 @@ export default function PersonalExpensesView() {
                   </TD>
                   <TD right>
                     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-                      <Btn v="ghost" sz="sm" icon={<Edit3 size={13} />} onClick={() => handleOpenMemberModal(m)}>
+                      <Btn v="ghost" sz="sm" icon={<Edit3 size={13} strokeWidth={1.5} />} onClick={() => handleOpenMemberModal(m)}>
                         Edit
                       </Btn>
                       <button
@@ -1327,7 +1449,7 @@ export default function PersonalExpensesView() {
                         onClick={() => handleDeleteMember(m.id, m.name)}
                         title="Delete member"
                       >
-                        <Trash2 size={13} />
+                        <Trash2 size={13} strokeWidth={1.5} />
                       </button>
                     </div>
                   </TD>
@@ -1338,219 +1460,237 @@ export default function PersonalExpensesView() {
         </Card>
       )}
 
-      {/* ── Accounting Note ─────────────────────────────────────────── */}
-      <Alert v="info" title="Proprietor Drawings & Member Allowance Note">
-        All money given to family members for personal allowances or household groceries is classified as <strong>Proprietor Drawings</strong> under Indian Income Tax Act Section 37(1). It reduces liquid shop cash in hand and shop bank balance, but does <em>not</em> distort your store net operating margins in P&amp;L reports.
+      <Alert v="info" title="Proprietor Drawings Note">
+        Entries paid from Shop Cash Till or Shop Bank reduce liquid business cash and bank balances, while keeping Store Profit &amp; Loss net operating margins accurate.
       </Alert>
 
-      {/* ════════════════════════════════════════════════════════════════
-          MODAL: RECORD PERSONAL / HOUSEHOLD EXPENSE
-          ════════════════════════════════════════════════════════════════ */}
-      {modalOpen && (
-        <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="Record Household Expense">
-          <form onSubmit={handleSaveExpense}>
+      {/* Edit Expense Modal */}
+      {editModalOpen && (
+        <Modal isOpen={editModalOpen} onClose={() => setEditModalOpen(false)} title="Edit Household Expense">
+          <form onSubmit={handleSaveEditExpense}>
             <ModalBody>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                {/* Beneficiary / Family Member Selector */}
-                <Field label="Who is this money for? (Family Member / Beneficiary) *">
+                <Field label="Beneficiary / Family Member">
                   <select
-                    value={form.member_id}
-                    onChange={e => {
-                      const selId = e.target.value;
-                      const matched = family_members.find(m => m.id === selId);
-                      setForm(f => ({
-                        ...f,
-                        member_id: selId,
-                        member_name: matched ? `${matched.name} (${matched.relation})` : 'Whole Family',
-                        paid_to: matched && !f.paid_to ? matched.name : f.paid_to
-                      }));
-                    }}
-                    className="input"
-                    style={{ fontWeight: 700 }}
+                    value={editForm.member_id}
+                    onChange={e => setEditForm(f => ({ ...f, member_id: e.target.value }))}
+                    className="select"
                   >
                     <option value="all">Whole Family / General Household</option>
                     {family_members.map(m => (
-                      <option key={m.id} value={m.id}>
-                        {m.name} ({m.relation}) — Allowance: ₹{Number(m.monthly_allowance || 0).toLocaleString('en-IN')}/mo
-                      </option>
+                      <option key={m.id} value={m.id}>{m.name} ({m.relation})</option>
                     ))}
                   </select>
                 </Field>
 
-                {/* Category Selection */}
-                <Field label="Household Category *">
+                <Field label="Household Category">
                   <select
-                    value={form.category}
-                    onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
-                    className="input"
-                    style={{ fontWeight: 600 }}
+                    value={editForm.category}
+                    onChange={e => setEditForm(f => ({ ...f, category: e.target.value }))}
+                    className="select"
                   >
                     {PERSONAL_CATEGORIES.map(c => (
-                      <option key={c.id} value={c.name}>{c.name} — {c.hint}</option>
+                      <option key={c.id} value={c.name}>{c.name}</option>
                     ))}
                   </select>
                 </Field>
 
-                {/* Amount with Quick Add Chips */}
-                <div>
-                  <Field label="Amount (₹) *">
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  <Field label="Amount (₹)">
                     <input
                       type="number"
                       step="any"
                       min="1"
                       required
-                      autoFocus
-                      value={form.amount}
-                      onChange={e => setForm(f => ({ ...f, amount: e.target.value }))}
-                      placeholder="0.00"
+                      value={editForm.amount}
+                      onChange={e => setEditForm(f => ({ ...f, amount: e.target.value }))}
                       className="input"
-                      style={{ fontSize: 18, fontWeight: 800, fontFamily: 'var(--ffm)' }}
+                      style={{ fontFamily: 'var(--ffm)', fontWeight: 600 }}
                     />
                   </Field>
-                  <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                    {[100, 200, 500, 1000, 2000, 5000].map(add => (
-                      <button
-                        key={add}
-                        type="button"
-                        className="btn btn-ghost"
-                        style={{ fontSize: 11, padding: '2px 8px', height: 'auto', background: 'var(--surf2)', border: '1px solid var(--bor)', fontFamily: 'var(--ffm)' }}
-                        onClick={() => setForm(f => ({ ...f, amount: (Number(f.amount || 0) + add).toString() }))}
-                      >
-                        +₹{add}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Funding Source Selector (Crucial for Shopkeeper!) */}
-                <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 6, color: 'var(--tx)' }}>
-                    Funding Source (Where did the money come from?) *
-                  </label>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {FUNDING_SOURCES.map(src => {
-                      const isSelected = form.funding_source === src.id;
-                      return (
-                        <div
-                          key={src.id}
-                          onClick={() => setForm(f => ({ ...f, funding_source: src.id }))}
-                          role="button"
-                          tabIndex={0}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 12,
-                            padding: '10px 14px',
-                            borderRadius: 'var(--r-sm)',
-                            border: `1.5px solid ${isSelected ? 'var(--acc)' : 'var(--bor)'}`,
-                            background: isSelected ? 'var(--surf2)' : 'transparent',
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease'
-                          }}
-                        >
-                          <div style={{
-                            width: 20,
-                            height: 20,
-                            borderRadius: 99,
-                            border: `2px solid ${isSelected ? 'var(--acc)' : 'var(--tx3)'}`,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center'
-                          }}>
-                            {isSelected && <div style={{ width: 10, height: 10, borderRadius: 99, background: 'var(--acc)' }} />}
-                          </div>
-                          <div style={{ flex: 1 }}>
-                            <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--tx)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                              {src.icon}
-                              <span>{src.label}</span>
-                            </div>
-                            <div style={{ fontSize: 11, color: 'var(--tx2)', marginTop: 2 }}>
-                              {src.desc}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Date & Payee */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                   <Field label="Date">
                     <input
                       type="date"
-                      value={form.date}
-                      onChange={e => setForm(f => ({ ...f, date: e.target.value }))}
-                      className="input"
-                    />
-                  </Field>
-                  <Field label="Paid To / Receiver">
-                    <input
-                      type="text"
-                      value={form.paid_to}
-                      onChange={e => setForm(f => ({ ...f, paid_to: e.target.value }))}
-                      placeholder="e.g. Milkman, School, Member"
+                      value={editForm.date}
+                      onChange={e => setEditForm(f => ({ ...f, date: e.target.value }))}
                       className="input"
                     />
                   </Field>
                 </div>
 
-                {/* Optional Note */}
-                <Field label="Description / Note">
-                  <input
-                    type="text"
-                    value={form.note}
-                    onChange={e => setForm(f => ({ ...f, note: e.target.value }))}
-                    placeholder="e.g. Monthly allowance, college books, shopping"
-                    className="input"
-                  />
+                <Field label="Funding Source">
+                  <select
+                    value={editForm.funding_source}
+                    onChange={e => setEditForm(f => ({ ...f, funding_source: e.target.value }))}
+                    className="select"
+                  >
+                    {FUNDING_SOURCES.map(src => (
+                      <option key={src.id} value={src.id}>{src.label}</option>
+                    ))}
+                  </select>
                 </Field>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  <Field label="Paid To">
+                    <input
+                      type="text"
+                      value={editForm.paid_to}
+                      onChange={e => setEditForm(f => ({ ...f, paid_to: e.target.value }))}
+                      className="input"
+                    />
+                  </Field>
+                  <Field label="Note">
+                    <input
+                      type="text"
+                      value={editForm.note}
+                      onChange={e => setEditForm(f => ({ ...f, note: e.target.value }))}
+                      className="input"
+                    />
+                  </Field>
+                </div>
               </div>
             </ModalBody>
             <ModalFooter>
-              <Btn type="button" v="sec" onClick={() => setModalOpen(false)}>Cancel</Btn>
-              <Btn type="submit" v="pri" style={{ fontWeight: 700 }}>Record Expense</Btn>
+              <Btn type="button" v="ghost" onClick={() => setEditModalOpen(false)}>Cancel</Btn>
+              <Btn type="submit" v="pri">Save Changes</Btn>
             </ModalFooter>
           </form>
         </Modal>
       )}
 
-      {/* ════════════════════════════════════════════════════════════════
-          MODAL: ADD / EDIT FAMILY MEMBER
-          ════════════════════════════════════════════════════════════════ */}
+      {/* Add / Edit Recurring Fixed Bill Modal */}
+      {recurringModalOpen && (
+        <Modal isOpen={recurringModalOpen} onClose={() => setRecurringModalOpen(false)} title={editingRecurring ? 'Edit Fixed Monthly Bill' : 'Add Fixed Monthly Bill'}>
+          <form onSubmit={handleSaveRecurring}>
+            <ModalBody>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <Field label="Bill Title">
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    value={recurringForm.title}
+                    onChange={e => setRecurringForm(f => ({ ...f, title: e.target.value }))}
+                    placeholder="e.g. House Rent, Milkman, School Fee"
+                    className="input"
+                  />
+                </Field>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  <Field label="Category">
+                    <select
+                      value={recurringForm.category}
+                      onChange={e => setRecurringForm(f => ({ ...f, category: e.target.value }))}
+                      className="select"
+                    >
+                      {PERSONAL_CATEGORIES.map(c => (
+                        <option key={c.id} value={c.name}>{c.name}</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Monthly Amount (₹)">
+                    <input
+                      type="number"
+                      step="any"
+                      min="1"
+                      required
+                      value={recurringForm.amount}
+                      onChange={e => setRecurringForm(f => ({ ...f, amount: e.target.value }))}
+                      className="input"
+                      style={{ fontFamily: 'var(--ffm)', fontWeight: 600 }}
+                    />
+                  </Field>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  <Field label="Default Funding Source">
+                    <select
+                      value={recurringForm.funding_source}
+                      onChange={e => setRecurringForm(f => ({ ...f, funding_source: e.target.value }))}
+                      className="select"
+                    >
+                      {FUNDING_SOURCES.map(src => (
+                        <option key={src.id} value={src.id}>{src.label}</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Due Day (1–28)">
+                    <input
+                      type="number"
+                      min="1"
+                      max="28"
+                      value={recurringForm.due_day}
+                      onChange={e => setRecurringForm(f => ({ ...f, due_day: e.target.value }))}
+                      className="input"
+                      style={{ fontFamily: 'var(--ffm)' }}
+                    />
+                  </Field>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  <Field label="Member">
+                    <select
+                      value={recurringForm.member_id}
+                      onChange={e => setRecurringForm(f => ({ ...f, member_id: e.target.value }))}
+                      className="select"
+                    >
+                      <option value="all">Whole Family</option>
+                      {family_members.map(m => (
+                        <option key={m.id} value={m.id}>{m.name} ({m.relation})</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Payee (Optional)">
+                    <input
+                      type="text"
+                      value={recurringForm.paid_to}
+                      onChange={e => setRecurringForm(f => ({ ...f, paid_to: e.target.value }))}
+                      placeholder="e.g. Landlord, School"
+                      className="input"
+                    />
+                  </Field>
+                </div>
+              </div>
+            </ModalBody>
+            <ModalFooter>
+              <Btn type="button" v="ghost" onClick={() => setRecurringModalOpen(false)}>Cancel</Btn>
+              <Btn type="submit" v="pri">{editingRecurring ? 'Save Bill' : 'Add Fixed Bill'}</Btn>
+            </ModalFooter>
+          </form>
+        </Modal>
+      )}
+
+      {/* Family Member Modal */}
       {memberModalOpen && (
         <Modal isOpen={memberModalOpen} onClose={() => setMemberModalOpen(false)} title={editingMember ? `Edit ${editingMember.name}` : 'Add Family Member'}>
           <form onSubmit={handleSaveMember}>
             <ModalBody>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <Field label="Member Name *">
+                <Field label="Member Name">
                   <input
                     type="text"
                     required
                     autoFocus
                     value={memberForm.name}
                     onChange={e => setMemberForm(f => ({ ...f, name: e.target.value }))}
-                    placeholder="e.g. Priya, Rahul, Papaji"
+                    placeholder="e.g. Priya, Rahul"
                     className="input"
-                    style={{ fontWeight: 700 }}
                   />
                 </Field>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  <Field label="Relationship *">
+                  <Field label="Relationship">
                     <select
                       value={memberForm.relation}
                       onChange={e => setMemberForm(f => ({ ...f, relation: e.target.value }))}
-                      className="input"
-                      style={{ fontWeight: 600 }}
+                      className="select"
                     >
                       {RELATION_OPTIONS.map(r => (
                         <option key={r} value={r}>{r}</option>
                       ))}
                     </select>
                   </Field>
-
-                  <Field label="Monthly Allowance Target (₹)">
+                  <Field label="Monthly Allowance Cap (₹)">
                     <input
                       type="number"
                       step="500"
@@ -1559,19 +1699,18 @@ export default function PersonalExpensesView() {
                       onChange={e => setMemberForm(f => ({ ...f, monthly_allowance: e.target.value }))}
                       placeholder="0"
                       className="input"
-                      style={{ fontFamily: 'var(--ffm)', fontWeight: 700 }}
+                      style={{ fontFamily: 'var(--ffm)' }}
                     />
                   </Field>
                 </div>
 
-                {/* Quick Allowance Chips */}
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {[2000, 3000, 5000, 8000, 10000, 15000, 20000].map(amt => (
+                  {[2000, 3000, 5000, 8000, 10000, 15000].map(amt => (
                     <button
                       key={amt}
                       type="button"
                       className="btn btn-ghost"
-                      style={{ fontSize: 11, padding: '3px 8px', height: 'auto', background: 'var(--surf2)', border: '1px solid var(--bor)', fontFamily: 'var(--ffm)' }}
+                      style={{ fontSize: 11.5, padding: '4px 8px', height: 'auto', background: 'var(--surf2)', border: '1px solid var(--bor)', fontFamily: 'var(--ffm)' }}
                       onClick={() => setMemberForm(f => ({ ...f, monthly_allowance: amt.toString() }))}
                     >
                       ₹{amt.toLocaleString('en-IN')}
@@ -1580,7 +1719,7 @@ export default function PersonalExpensesView() {
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  <Field label="Mobile Phone (Optional)">
+                  <Field label="Phone (Optional)">
                     <input
                       type="tel"
                       value={memberForm.phone}
@@ -1589,11 +1728,9 @@ export default function PersonalExpensesView() {
                       className="input"
                     />
                   </Field>
-
-                  {/* Color Picker Chips */}
                   <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 6, color: 'var(--tx)' }}>
-                      Color Tag
+                    <label style={{ display: 'block', fontSize: 12, fontWeight: 500, marginBottom: 6, color: 'var(--tx2)' }}>
+                      Avatar Color
                     </label>
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 4 }}>
                       {COLOR_PALETTE.map(c => (
@@ -1602,14 +1739,13 @@ export default function PersonalExpensesView() {
                           type="button"
                           onClick={() => setMemberForm(f => ({ ...f, color: c }))}
                           style={{
-                            width: 24,
-                            height: 24,
-                            borderRadius: 99,
+                            width: 22,
+                            height: 22,
+                            borderRadius: '50%',
                             background: c,
-                            border: memberForm.color === c ? '2.5px solid var(--tx)' : '2px solid transparent',
+                            border: memberForm.color === c ? '2px solid var(--tx)' : '2px solid transparent',
                             cursor: 'pointer',
-                            outline: 'none',
-                            padding: 0
+                            padding: 0,
                           }}
                         />
                       ))}
@@ -1617,20 +1753,20 @@ export default function PersonalExpensesView() {
                   </div>
                 </div>
 
-                <Field label="Notes / Purpose (Optional)">
+                <Field label="Notes (Optional)">
                   <input
                     type="text"
                     value={memberForm.notes}
                     onChange={e => setMemberForm(f => ({ ...f, notes: e.target.value }))}
-                    placeholder="e.g. College fees, personal shopping allowance"
+                    placeholder="e.g. College expenses"
                     className="input"
                   />
                 </Field>
               </div>
             </ModalBody>
             <ModalFooter>
-              <Btn type="button" v="sec" onClick={() => setMemberModalOpen(false)}>Cancel</Btn>
-              <Btn type="submit" v="pri" style={{ fontWeight: 700 }}>
+              <Btn type="button" v="ghost" onClick={() => setMemberModalOpen(false)}>Cancel</Btn>
+              <Btn type="submit" v="pri">
                 {editingMember ? 'Save Changes' : 'Add Member'}
               </Btn>
             </ModalFooter>
@@ -1638,15 +1774,13 @@ export default function PersonalExpensesView() {
         </Modal>
       )}
 
-      {/* ════════════════════════════════════════════════════════════════
-          MODAL: SET MONTHLY HOUSEHOLD BUDGET
-          ════════════════════════════════════════════════════════════════ */}
+      {/* Monthly Budget Modal */}
       {budgetModalOpen && (
         <Modal isOpen={budgetModalOpen} onClose={() => setBudgetModalOpen(false)} title="Monthly Household Budget">
           <ModalBody>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ fontSize: 12.5, color: 'var(--tx2)' }}>
-                Set a monthly spending limit for family &amp; household expenses. The dashboard will track your daily burn rate and alert you when approaching the limit.
+                Set a monthly target for personal and family expenses. Progress alerts trigger when approaching the limit.
               </div>
               <Field label="Monthly Target (₹)">
                 <input
@@ -1656,7 +1790,7 @@ export default function PersonalExpensesView() {
                   value={budgetInput}
                   onChange={e => setBudgetInput(e.target.value)}
                   className="input"
-                  style={{ fontSize: 18, fontWeight: 800, fontFamily: 'var(--ffm)' }}
+                  style={{ fontSize: 18, fontWeight: 600, fontFamily: 'var(--ffm)' }}
                 />
               </Field>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -1665,7 +1799,7 @@ export default function PersonalExpensesView() {
                     key={amt}
                     type="button"
                     className="btn btn-ghost"
-                    style={{ fontSize: 11, padding: '4px 10px', height: 'auto', background: 'var(--surf2)', border: '1px solid var(--bor)' }}
+                    style={{ fontSize: 12, padding: '4px 10px', height: 'auto', background: 'var(--surf2)', border: '1px solid var(--bor)', fontFamily: 'var(--ffm)' }}
                     onClick={() => setBudgetInput(amt)}
                   >
                     ₹{amt.toLocaleString('en-IN')}
@@ -1675,8 +1809,8 @@ export default function PersonalExpensesView() {
             </div>
           </ModalBody>
           <ModalFooter>
-            <Btn type="button" v="sec" onClick={() => setBudgetModalOpen(false)}>Cancel</Btn>
-            <Btn type="button" v="pri" onClick={handleSaveBudget} style={{ fontWeight: 700 }}>Save Budget</Btn>
+            <Btn type="button" v="ghost" onClick={() => setBudgetModalOpen(false)}>Cancel</Btn>
+            <Btn type="button" v="pri" onClick={handleSaveBudget}>Save Budget</Btn>
           </ModalFooter>
         </Modal>
       )}

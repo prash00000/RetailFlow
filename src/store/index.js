@@ -8,7 +8,7 @@ import {
   CHECKOUT_STATES,
   evaluateCreditState,
 } from '../engine/machines/index.js';
-import { saveLocal, loadLocal, LS, saveFirmsList, loadFirmsList, deleteFirmStorage, ACTIVE_FIRM_KEY } from '../lib/storage.js';
+import { saveLocal, loadLocal, LS, saveFirmsList, loadFirmsList, deleteFirmStorage, ACTIVE_FIRM_KEY, DATA_FIELDS } from '../lib/storage.js';
 import { supabaseInit, supabaseOnAuth, supabasePush, supabasePull,
   supabaseSignIn, supabaseSignUp, supabaseGoogleIn, supabaseSignOut } from '../lib/supabase.js';
 import { DARK_KEY, QUICK_KEY, SYNC_TS_KEY, DRAFT_KEY, getBusinessType } from '../lib/constants.js';
@@ -64,7 +64,7 @@ export const useStore = create((set, get) => ({
   firms:[],
   activeFirmId: LS.get(ACTIVE_FIRM_KEY, 'default'),
   firm:null, customers:[], vendors:[], invoices:[], purchases:[],
-  expenses:[], personal_expenses:[], personal_budget:35000, family_members:[], payments:[], payments_out:[], inventory:[], inv_counters:{},
+  expenses:[], personal_expenses:[], personal_budget:35000, family_members:[], personal_recurring:[], payments:[], payments_out:[], inventory:[], inv_counters:{},
   inv_categories:[], credit_notes:[], audit_log:[],
   opening_balances:{}, purchase_orders:[], staff_roles:[],
   manual_journals:[], bank_recon:[], accounts_chart:[],
@@ -385,6 +385,7 @@ export const useStore = create((set, get) => ({
         personal_expenses: data.personal_expenses || [],
         personal_budget: typeof data.personal_budget === 'number' ? data.personal_budget : 35000,
         family_members: data.family_members || [],
+        personal_recurring: data.personal_recurring || [],
         payments: loadedPayments,
         payments_out: data.payments_out || [],
         inventory: data.inventory || [],
@@ -409,7 +410,7 @@ export const useStore = create((set, get) => ({
         firms: firmsList,
         activeFirmId: resolvedId,
         firm: matchedFirm?.details || null,
-        customers: [], vendors: [], invoices: [], purchases: [], expenses: [], personal_expenses: [], personal_budget: 35000, family_members: [], payments: [], payments_out: [],
+        customers: [], vendors: [], invoices: [], purchases: [], expenses: [], personal_expenses: [], personal_budget: 35000, family_members: [], personal_recurring: [], payments: [], payments_out: [],
         inventory: [], inv_counters: {}, inv_categories: [], credit_notes: [],
         audit_log: [], opening_balances: {}, purchase_orders: [], staff_roles: [],
         manual_journals: [], bank_recon: [], accounts_chart: [],
@@ -503,7 +504,7 @@ export const useStore = create((set, get) => ({
     const blankState = {
       firm: newFirmObj,
       customers: [], invoices: [], purchases: [], sales: [],
-      expenses: [], personal_expenses: [], personal_budget: 35000, family_members: [], payments: [], inventory: [], inv_counters: {},
+      expenses: [], personal_expenses: [], personal_budget: 35000, family_members: [], personal_recurring: [], payments: [], inventory: [], inv_counters: {},
       inv_categories: [], credit_notes: [],
       audit_log: [{
         ts: new Date().toISOString(),
@@ -569,7 +570,7 @@ export const useStore = create((set, get) => ({
               const data = JSON.parse(remote.blob);
               get().load._mergeRemote?.(data);
               set({ firm:data.firm, customers:data.customers||[], invoices:data.invoices||[],
-                purchases:data.purchases||[], expenses:data.expenses||[], personal_expenses:data.personal_expenses||[], personal_budget:data.personal_budget||35000, family_members:data.family_members||[], payments:data.payments||[],
+                purchases:data.purchases||[], expenses:data.expenses||[], personal_expenses:data.personal_expenses||[], personal_budget:data.personal_budget||35000, family_members:data.family_members||[], personal_recurring:data.personal_recurring||[], payments:data.payments||[],
                 inventory:data.inventory||[], credit_notes:data.credit_notes||[],
                 opening_balances:data.opening_balances||{}, purchase_orders:data.purchase_orders||[],
                 staff_roles:data.staff_roles||[], manual_journals:data.manual_journals||[],
@@ -1680,7 +1681,7 @@ export const useStore = create((set, get) => ({
   },
 
   /* ── Record Personal / Household Expense (Proprietor Drawings) ── */
-  async addPersonalExpense({ category, amount, date, funding_source = 'shop_cash', payment_method = 'cash', member_id = 'all', member_name = 'Whole Family', paid_to = '', note = '' }) {
+  async addPersonalExpense({ category, amount, date, funding_source = 'shop_cash', payment_method = 'cash', member_id = 'all', member_name = 'Whole Family', paid_to = '', note = '', recurring_id = null }) {
     const s = get();
     const num = r2(Number(amount || 0));
     if (isNaN(num) || num <= 0) return { error: 'Valid expense amount is required' };
@@ -1695,6 +1696,7 @@ export const useStore = create((set, get) => ({
       member_name: (member_name || 'Whole Family').trim(),
       paid_to: (paid_to || '').trim(),
       note: (note || '').trim(),
+      recurring_id: recurring_id || null,
       created_at: new Date().toISOString()
     };
     set({ personal_expenses: [pe, ...(s.personal_expenses || [])] });
@@ -1703,12 +1705,89 @@ export const useStore = create((set, get) => ({
     return { ok: true, expense: pe };
   },
 
+  async updatePersonalExpense(id, updates = {}) {
+    const s = get();
+    const existing = (s.personal_expenses || []).find(e => e.id === id);
+    if (!existing) return { error: 'Expense record not found' };
+    const nextAmount = updates.amount !== undefined ? r2(Number(updates.amount || 0)) : existing.amount;
+    if (isNaN(nextAmount) || nextAmount <= 0) return { error: 'Valid expense amount is required' };
+    const nextSource = updates.funding_source || existing.funding_source;
+    const updated = (s.personal_expenses || []).map(e => {
+      if (e.id !== id) return e;
+      return {
+        ...e,
+        ...updates,
+        amount: nextAmount,
+        category: (updates.category ?? e.category).trim(),
+        funding_source: nextSource,
+        payment_method: nextSource === 'shop_bank' ? 'online' : 'cash',
+        member_id: updates.member_id ?? e.member_id,
+        member_name: (updates.member_name ?? e.member_name).trim(),
+        paid_to: (updates.paid_to ?? e.paid_to ?? '').trim(),
+        note: (updates.note ?? e.note ?? '').trim(),
+        updated_at: new Date().toISOString()
+      };
+    });
+    set({ personal_expenses: updated });
+    get().auditLog('update', 'personal_expense', id, { amount: nextAmount });
+    await get().save();
+    return { ok: true };
+  },
+
   async deletePersonalExpense(id) {
     const s = get();
     const target = (s.personal_expenses || []).find(e => e.id === id);
     if (!target) return { error: 'Expense record not found' };
     set({ personal_expenses: (s.personal_expenses || []).filter(e => e.id !== id) });
     get().auditLog('delete', 'personal_expense', id, { amount: target.amount, category: target.category });
+    await get().save();
+    return { ok: true };
+  },
+
+  async addPersonalRecurring({ title, category = 'House Rent & Society', amount, funding_source = 'shop_cash', member_id = 'all', member_name = 'Whole Family', paid_to = '', due_day = 5 }) {
+    const s = get();
+    const cleanTitle = (title || '').trim();
+    const num = r2(Number(amount || 0));
+    if (!cleanTitle) return { error: 'Bill title is required' };
+    if (isNaN(num) || num <= 0) return { error: 'Valid bill amount is required' };
+    const rec = {
+      id: 'prec_' + uid(),
+      title: cleanTitle,
+      category: (category || 'Other Personal').trim(),
+      amount: num,
+      funding_source: funding_source || 'shop_cash',
+      member_id: member_id || 'all',
+      member_name: (member_name || 'Whole Family').trim(),
+      paid_to: (paid_to || '').trim(),
+      due_day: Math.min(28, Math.max(1, Number(due_day || 5))),
+      created_at: new Date().toISOString()
+    };
+    set({ personal_recurring: [...(s.personal_recurring || []), rec] });
+    get().auditLog('create', 'personal_recurring', rec.id, { title: rec.title, amount: rec.amount });
+    await get().save();
+    return { ok: true, recurring: rec };
+  },
+
+  async updatePersonalRecurring(id, updates = {}) {
+    const s = get();
+    const updated = (s.personal_recurring || []).map(r => {
+      if (r.id !== id) return r;
+      return {
+        ...r,
+        ...updates,
+        title: updates.title ? updates.title.trim() : r.title,
+        amount: updates.amount !== undefined ? r2(Number(updates.amount || 0)) : r.amount,
+        due_day: updates.due_day !== undefined ? Math.min(28, Math.max(1, Number(updates.due_day || 5))) : r.due_day
+      };
+    });
+    set({ personal_recurring: updated });
+    await get().save();
+    return { ok: true };
+  },
+
+  async deletePersonalRecurring(id) {
+    const s = get();
+    set({ personal_recurring: (s.personal_recurring || []).filter(r => r.id !== id) });
     await get().save();
     return { ok: true };
   },
@@ -1774,6 +1853,150 @@ export const useStore = create((set, get) => ({
     return { ok: true };
   },
 
+  /* ── Full Snapshot Backup & Restore (.rfbackup / .json) ──── */
+  exportStoreSnapshot() {
+    const s = get();
+    const data = {};
+    DATA_FIELDS.forEach(field => {
+      if (s[field] !== undefined) {
+        data[field] = s[field];
+      }
+    });
+    return {
+      schema: 'retailflow-backup-v2',
+      app: 'RetailFlow ERP',
+      version: '1.6.0',
+      exported_at: new Date().toISOString(),
+      firm_name: s.firm?.firm_name || 'RetailFlow Store',
+      counts: {
+        customers: (s.customers || []).length,
+        vendors: (s.vendors || []).length,
+        inventory: (s.inventory || []).length,
+        invoices: (s.invoices || []).length,
+        purchases: (s.purchases || []).length,
+        expenses: (s.expenses || []).length,
+        personal_expenses: (s.personal_expenses || []).length,
+      },
+      data,
+    };
+  },
+
+  async importStoreSnapshot(snapshot, { mode = 'merge', restoreFirm = true } = {}) {
+    const payload = snapshot?.data && typeof snapshot.data === 'object' ? snapshot.data : snapshot;
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('Invalid backup archive format');
+    }
+
+    const hasRecognizedKeys = DATA_FIELDS.some(k => k !== 'firm' && Array.isArray(payload[k])) || Boolean(payload.firm);
+    if (!hasRecognizedKeys) {
+      throw new Error('Backup file does not contain recognizable RetailFlow ledgers');
+    }
+
+    const s = get();
+    const addedCounts = {};
+
+    const mergeByKey = (existingList = [], incomingList = [], getKeyFn) => {
+      const seen = new Set();
+      existingList.forEach(item => {
+        const k = getKeyFn(item);
+        if (k) seen.add(k);
+      });
+      const merged = [...existingList];
+      let added = 0;
+      (Array.isArray(incomingList) ? incomingList : []).forEach(item => {
+        if (!item || typeof item !== 'object') return;
+        const k = getKeyFn(item);
+        if (k && seen.has(k)) return;
+        if (k) seen.add(k);
+        merged.push(item);
+        added++;
+      });
+      return { merged, added };
+    };
+
+    if (mode === 'replace') {
+      const nextState = {};
+      DATA_FIELDS.forEach(field => {
+        if (field === 'firm') {
+          if (restoreFirm && payload.firm) {
+            nextState.firm = { ...blankFirm(), ...payload.firm };
+          }
+          return;
+        }
+        if (field === 'godowns') {
+          nextState.godowns = Array.isArray(payload.godowns) && payload.godowns.length ? payload.godowns : ['Main'];
+          return;
+        }
+        if (field === 'personal_budget') {
+          nextState.personal_budget = Number(payload.personal_budget) || 35000;
+          return;
+        }
+        if (field === 'opening_balances' || field === 'inv_counters') {
+          nextState[field] = payload[field] && typeof payload[field] === 'object' ? payload[field] : {};
+          return;
+        }
+        nextState[field] = Array.isArray(payload[field]) ? payload[field] : [];
+      });
+      set({
+        ...nextState,
+        viewInv: null,
+        invForm: null,
+        invItemForm: null,
+        checkoutState: CHECKOUT_STATES.PRISTINE,
+      });
+      DATA_FIELDS.forEach(k => {
+        if (Array.isArray(nextState[k])) addedCounts[k] = nextState[k].length;
+      });
+    } else {
+      const keyFns = {
+        customers: c => (c.phone && normalizePhone(c.phone)) || (c.name || '').toLowerCase().trim() || c.id,
+        vendors: v => (v.phone && normalizePhone(v.phone)) || (v.name || '').toLowerCase().trim() || v.id,
+        inventory: i => (i.barcode && i.barcode.toLowerCase().trim()) || (i.name ? `${i.name.toLowerCase().trim()}__${(i.make || '').toLowerCase().trim()}` : i.id),
+        invoices: inv => (inv.invoice_no && inv.invoice_no.toLowerCase().trim()) || inv.id,
+        purchases: p => (p.bill_no ? `${p.bill_no.toLowerCase().trim()}__${(p.supplier_name || '').toLowerCase().trim()}` : p.id),
+      };
+      const defaultKey = item => item.id || JSON.stringify(item);
+
+      const patchObj = {};
+      DATA_FIELDS.forEach(field => {
+        if (field === 'firm') {
+          if (restoreFirm && payload.firm && (!s.firm?.firm_name || s.firm.firm_name === 'My Business')) {
+            patchObj.firm = { ...blankFirm(), ...payload.firm };
+          }
+          return;
+        }
+        if (field === 'godowns' || field === 'inv_categories') {
+          const base = Array.isArray(s[field]) ? s[field] : [];
+          const inc = Array.isArray(payload[field]) ? payload[field] : [];
+          patchObj[field] = [...new Set([...base, ...inc].filter(Boolean))];
+          return;
+        }
+        if (field === 'opening_balances' || field === 'inv_counters') {
+          if (payload[field] && typeof payload[field] === 'object') {
+            patchObj[field] = { ...payload[field], ...(s[field] || {}) };
+          }
+          return;
+        }
+        if (field === 'personal_budget') {
+          if (!s.personal_budget && payload.personal_budget) {
+            patchObj.personal_budget = Number(payload.personal_budget) || 35000;
+          }
+          return;
+        }
+        if (Array.isArray(payload[field])) {
+          const res = mergeByKey(s[field] || [], payload[field], keyFns[field] || defaultKey);
+          patchObj[field] = res.merged;
+          if (res.added > 0) addedCounts[field] = res.added;
+        }
+      });
+      set(patchObj);
+    }
+
+    get().auditLog('import', 'store_snapshot', mode, addedCounts);
+    await get().save();
+    return { ok: true, mode, counts: addedCounts };
+  },
+
   /* ── Reset Store Data to Completely Blank State ──────────── */
   async resetStoreToBlank() {
     set({
@@ -1785,6 +2008,7 @@ export const useStore = create((set, get) => ({
       personal_expenses: [],
       personal_budget: 35000,
       family_members: [],
+      personal_recurring: [],
       payments: [],
       payments_out: [],
       inventory: [],

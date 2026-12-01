@@ -11,7 +11,6 @@ import {
   TR,
   TD,
   Empty,
-  Alert,
   Field,
   Modal,
   ModalHeader,
@@ -22,7 +21,6 @@ import {
 import {
   Boxes,
   Warehouse,
-  UploadCloud,
   Plus,
   Edit3,
   Trash2,
@@ -33,8 +31,6 @@ import {
 } from 'lucide-react';
 import { UNITS, GST_SLABS } from '../../lib/constants.js';
 import { handleLinearFormKeyDown } from '../../lib/keyboard.js';
-import { parseSpreadsheetFile, downloadImportTemplateXLSX } from '../../lib/xlsx-io.js';
-import { importInventoryFromRows } from '../../lib/csv-importer.js';
 import RecordPurchaseModal from '../business/RecordPurchaseModal.jsx';
 
 export default function InventoryMode() {
@@ -86,18 +82,15 @@ export default function InventoryMode() {
               if (invItemForm) patch({ invItemForm: null });
               setFormOpen(!formOpen);
             }}
-            style={{ fontWeight: 700 }}
           >
             {formOpen || invItemForm ? 'Close Form' : 'Add Item'}
           </Btn>
           <Btn v="ghost" sz="sm" icon={<Warehouse size={13} />} onClick={() => patch({ invTab: 'godowns' })}>Godowns</Btn>
-          <Btn v="ghost" sz="sm" icon={<UploadCloud size={13} />} onClick={() => patch({ invTab: 'import', importPreview: null })}>Import CSV</Btn>
           {gdwFilter && <Btn v="acc" sz="sm" onClick={() => patch({ gdwFilter: '' })}>Clear Filter</Btn>}
         </div>
       </div>
 
-      {invTab === 'godowns' ? <GodownView /> :
-       invTab === 'import'  ? <ImportView /> : (
+      {invTab === 'godowns' ? <GodownView /> : (
         <>
           {(formOpen || invItemForm) && (
             <ItemForm onCancel={() => { patch({ invItemForm: null }); setFormOpen(false); }} />
@@ -526,125 +519,24 @@ function GodownView() {
   return (
     <div>
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16}}>
-        <div style={{fontWeight:700}}>{godowns.length} Storage Godowns</div>
+        <div style={{fontWeight:600}}>{godowns.length} Storage Godowns</div>
         <div style={{display:'flex',gap:8}}>
-          <Btn v="pri" sz="sm" onClick={async()=>{const n=prompt('New godown name:');if(!n?.trim())return;if(godowns.includes(n.trim())){toast('Already exists','error');return;}patch(s=>({godowns:[...s.godowns,n.trim()]}));await save();toast('Added ✓','success');}}>+ Add Godown</Btn>
+          <Btn v="pri" sz="sm" onClick={async()=>{const n=prompt('New godown name:');if(!n?.trim())return;if(godowns.includes(n.trim())){toast('Already exists','error');return;}patch(s=>({godowns:[...s.godowns,n.trim()]}));await save();toast('Added','success');}}>+ Add Godown</Btn>
           <Btn v="ghost" sz="sm" onClick={()=>patch({invTab:'items'})}>← Back</Btn>
         </div>
       </div>
       <div className="g3">
         {Object.entries(gdwMap).map(([g,data])=>(
-          <Card refract key={g} onClick={()=>patch({gdwFilter:g,invTab:'items'})} style={{cursor:'pointer'}}>
+          <Card flat key={g} onClick={()=>patch({gdwFilter:g,invTab:'items'})} style={{cursor:'pointer'}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'start',marginBottom:8}}>
-              <div style={{fontWeight:700}}>{g}</div>
+              <div style={{fontWeight:600}}>{g}</div>
               {g!=='Main'&&<Btn v="red" sz="sm" onClick={async e=>{e.stopPropagation();if(data.items.length>0){toast('Move items out first','error');return;}patch(s=>({godowns:s.godowns.filter(x=>x!==g)}));await save();}}>Delete</Btn>}
             </div>
-            <div style={{fontSize:28,fontWeight:800,fontFamily:'var(--ffm)',color:'var(--acc)'}}>{data.items.length}</div>
-            <div style={{fontSize:11.5,color:'var(--tx2)',marginTop:4}}>items · {fmt(data.value)} valuation</div>
+            <div style={{fontSize:28,fontWeight:500,fontFamily:'var(--ffm)',color:'var(--acc)'}}>{data.items.length}</div>
+            <div style={{fontSize:12,color:'var(--tx2)',marginTop:4}}>items · {fmt(data.value)} valuation</div>
           </Card>
         ))}
       </div>
-    </div>
-  );
-}
-
-function ImportView() {
-  const { importPreview, inventory, patch, save } = useStore();
-  const fileRef = useRef();
-
-  const handleFile = async e => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const parsed = await parseSpreadsheetFile(file);
-      if (!parsed.primaryRows || parsed.primaryRows.length < 2) {
-        toast('Spreadsheet needs a header row and at least one data row', 'error');
-        return;
-      }
-      const res = importInventoryFromRows(parsed.primaryRows, []);
-      patch({ importPreview: res.items });
-      toast(`${res.items.length} items parsed from ${file.name}`, 'info');
-    } catch (err) {
-      toast(err.message || 'Failed to read file', 'error');
-    } finally {
-      if (fileRef.current) fileRef.current.value = '';
-    }
-  };
-
-  const confirmImport = async () => {
-    const merged = importInventoryFromRows(
-      [
-        ['Item Name', 'Make', 'Category', 'Barcode / SKU', 'HSN / SAC Code', 'Measurement Unit', 'Purchase Cost', 'Selling Rate', 'MRP', 'Tax Rate', 'Current Stock Balance', 'Min Stock Alert Level', 'Godown'],
-        ...(importPreview || []).map(r => [
-          r.name, r.make || '', r.category || '', r.barcode || '', r.hsn || '', r.unit || 'pcs',
-          r.purchase_rate || 0, r.rate || 0, r.mrp || 0, r.gst_rate ?? 5, r.stock || 0, r.low_stock_alert ?? 5, r.godown || 'Main'
-        ])
-      ],
-      inventory
-    );
-    patch({ inventory: merged.items, importPreview: null, invTab: 'items' });
-    await save();
-    toast(`Imported ${importPreview.length} items`, 'success');
-  };
-
-  return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <div style={{ fontWeight: 600, fontSize: 16 }}>Bulk Import Inventory (Excel / CSV)</div>
-        <Btn v="ghost" sz="sm" onClick={() => patch({ invTab: 'items', importPreview: null })}>Back</Btn>
-      </div>
-      {!importPreview ? (
-        <div style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <Alert v="info" style={{ fontSize: 12.5 }}>
-            <div>
-              <strong>Supported formats:</strong> <code>.xlsx</code>, <code>.xls</code>, <code>.csv</code><br />
-              <strong>Columns:</strong> <code>Item Name</code>, <code>Make</code>, <code>Category</code>, <code>HSN</code>, <code>Unit</code>, <code>Purchase Cost</code>, <code>Selling Rate</code>, <code>MRP</code>, <code>Tax Rate</code>, <code>Stock</code>, <code>Godown</code>
-            </div>
-          </Alert>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <label style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 16px', background: 'var(--acc)', color: '#fff', borderRadius: 8, fontWeight: 600, fontSize: 13 }}>
-              Select Excel / CSV File
-              <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv,.txt" onChange={handleFile} style={{ display: 'none' }} />
-            </label>
-            <Btn
-              v="ghost"
-              sz="md"
-              onClick={() => {
-                const name = downloadImportTemplateXLSX('inventory');
-                toast(`Downloaded ${name}`, 'success');
-              }}
-            >
-              Download Excel Template (.xlsx)
-            </Btn>
-          </div>
-        </div>
-      ) : (
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <div style={{ fontWeight: 500 }}>{importPreview.length} rows ready for catalog sync</div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <label style={{ cursor: 'pointer' }}><Btn v="ghost" sz="sm" as="span">New File</Btn><input type="file" accept=".xlsx,.xls,.csv,.txt" onChange={handleFile} style={{ display: 'none' }} /></label>
-              <Btn v="pri" sz="sm" onClick={confirmImport}>Commit Import ({importPreview.length})</Btn>
-            </div>
-          </div>
-          <Table headers={['Name', 'Make', 'Category', 'Cost', 'Rate', 'Stock', 'Unit', 'GST%', 'HSN']} fintech>
-            {importPreview.slice(0, 50).map((r, i) => (
-              <TR key={i}>
-                <TD style={{ fontWeight: 600 }}>{r.name}</TD>
-                <TD style={{ color: 'var(--tx2)' }}>{r.make || '—'}</TD>
-                <TD style={{ color: 'var(--tx2)' }}>{r.category || '—'}</TD>
-                <TD right mono>{r.purchase_rate ? fmt(r.purchase_rate) : '—'}</TD>
-                <TD right mono>{r.rate ? fmt(r.rate) : '—'}</TD>
-                <TD right mono>{r.stock || 0}</TD>
-                <TD style={{ color: 'var(--tx2)' }}>{r.unit}</TD>
-                <TD mono>{r.gst_rate}%</TD>
-                <TD style={{ color: 'var(--tx2)', fontFamily: 'var(--ffm)', fontSize: 11 }}>{r.hsn || '—'}</TD>
-              </TR>
-            ))}
-          </Table>
-          {importPreview.length > 50 && <div style={{ fontSize: 12, color: 'var(--tx2)', textAlign: 'center', marginTop: 8 }}>And {importPreview.length - 50} more rows</div>}
-        </div>
-      )}
     </div>
   );
 }

@@ -787,8 +787,18 @@ export function ToastProvider({ dark }) {
 }
 
 /* ── Command Palette (Spotlight Search Modal) ─────────────── */
+const CMD_FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'Invoices', label: 'Invoices' },
+  { id: 'Parties', label: 'Parties' },
+  { id: 'Items', label: 'Items' },
+  { id: 'Actions', label: 'Actions' },
+  { id: 'Navigation', label: 'Navigation' }
+];
+
 function CommandPaletteInner({ onClose, actions = [] }) {
   const [query, setQuery] = useState('');
+  const [activeFilter, setActiveFilter] = useState('all');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef(null);
 
@@ -796,84 +806,168 @@ function CommandPaletteInner({ onClose, actions = [] }) {
     inputRef.current?.focus();
   }, []);
 
+  const q = query.toLowerCase().trim();
+
   const filteredActions = actions.filter((act) => {
-    const q = query.toLowerCase().trim();
-    if (!q) return true;
+    if (activeFilter !== 'all') {
+      if (activeFilter === 'Parties') {
+        if (act.category !== 'Customers' && act.category !== 'Suppliers') return false;
+      } else if (act.category !== activeFilter) {
+        return false;
+      }
+    }
+    if (!q) {
+      // Without a query, show curated top shortcuts/navigation + up to 3 recent records per live category
+      return true;
+    }
     return (
       act.title.toLowerCase().includes(q) ||
       (act.desc && act.desc.toLowerCase().includes(q)) ||
+      (act.searchText && act.searchText.toLowerCase().includes(q)) ||
       (act.category && act.category.toLowerCase().includes(q))
     );
   });
+
+  // Cap live records to keep list snappy while prioritizing exact matches
+  const visibleActions = (() => {
+    const counts = {};
+    const out = [];
+    for (const act of filteredActions) {
+      const cat = act.category || 'Actions';
+      const cap = q ? (cat === 'Navigation' || cat === 'Actions' ? 12 : 6) : (cat === 'Navigation' || cat === 'Actions' ? 20 : 3);
+      counts[cat] = (counts[cat] || 0) + 1;
+      if (counts[cat] <= cap) out.push(act);
+    }
+    return out;
+  })();
+
+  const safeSelectedIndex = visibleActions.length > 0 ? Math.min(selectedIndex, visibleActions.length - 1) : 0;
 
   const handleKeyDown = (e) => {
     if (e.key === 'Escape') {
       onClose();
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setSelectedIndex((prev) => (prev + 1) % (filteredActions.length || 1));
+      if (visibleActions.length) setSelectedIndex((prev) => (prev + 1) % visibleActions.length);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setSelectedIndex((prev) => (prev - 1 + filteredActions.length) % (filteredActions.length || 1));
+      if (visibleActions.length) setSelectedIndex((prev) => (prev - 1 + visibleActions.length) % visibleActions.length);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (filteredActions[selectedIndex]) {
-        filteredActions[selectedIndex].onSelect();
+      if (visibleActions[safeSelectedIndex]) {
+        visibleActions[safeSelectedIndex].onSelect();
         onClose();
       }
     }
   };
 
+  // Group contiguous sections cleanly for rendering
+  const grouped = [];
+  const groupMap = {};
+  visibleActions.forEach((act, idx) => {
+    const sec = act.category || 'General';
+    if (!groupMap[sec]) {
+      groupMap[sec] = { section: sec, items: [] };
+      grouped.push(groupMap[sec]);
+    }
+    groupMap[sec].items.push({ ...act, _idx: idx });
+  });
+
   return createPortal(
     <div className="cmd-backdrop" onClick={onClose}>
       <div className="cmd-modal" onClick={(e) => e.stopPropagation()} onKeyDown={handleKeyDown}>
         <div className="cmd-search-wrap">
-          <Search size={18} style={{ color: 'var(--tx3)' }} />
+          <Search size={17} strokeWidth={1.5} style={{ color: 'var(--tx3)', flexShrink: 0 }} />
           <input
             ref={inputRef}
             className="cmd-search-input"
-            placeholder="Type a command or jump to feature…"
+            placeholder="Search bills, customers, suppliers, stock, or actions…"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
           />
-          <span className="kbd-shortcut">ESC</span>
+          {query && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                setQuery('');
+                setSelectedIndex(0);
+                inputRef.current?.focus();
+              }}
+              aria-label="Clear search query"
+              style={{ width: 24, height: 24, padding: 0, color: 'var(--tx3)' }}
+            >
+              <X size={14} strokeWidth={1.5} />
+            </button>
+          )}
+          <span className="kbd-shortcut">Esc</span>
+        </div>
+
+        <div className="cmd-filter-bar" role="tablist" aria-label="Filter search results">
+          {CMD_FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              role="tab"
+              aria-selected={activeFilter === f.id}
+              className={`cmd-filter-btn ${activeFilter === f.id ? 'active' : ''}`}
+              onClick={() => {
+                setActiveFilter(f.id);
+                setSelectedIndex(0);
+                inputRef.current?.focus();
+              }}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
 
         <div className="cmd-list">
-          {filteredActions.length === 0 ? (
-            <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--tx3)', fontSize: 13 }}>
-              No commands found for &ldquo;{query}&rdquo;
+          {visibleActions.length === 0 ? (
+            <div style={{ padding: '28px 16px', textAlign: 'center', color: 'var(--tx3)', fontSize: 13 }}>
+              No results found{query ? ` for "${query}"` : ''}
             </div>
           ) : (
-            filteredActions.map((act, index) => {
-              const isSelected = index === selectedIndex;
-              return (
-                <button
-                  key={act.id || act.title}
-                  type="button"
-                  className={`cmd-item ${isSelected ? 'selected' : ''}`}
-                  onClick={() => {
-                    act.onSelect();
-                    onClose();
-                  }}
-                  onMouseEnter={() => setSelectedIndex(index)}
-                >
-                  {act.icon || <ArrowRight size={16} strokeWidth={1.5} />}
-                  <span style={{ fontWeight: 600 }}>{act.title}</span>
-                  {act.desc && <span className="cmd-item-desc">{act.desc}</span>}
-                  {act.shortcut && <span className="kbd-shortcut">{act.shortcut}</span>}
-                </button>
-              );
-            })
+            grouped.map((grp) => (
+              <div key={grp.section}>
+                <div className="cmd-section-title">{grp.section}</div>
+                {grp.items.map((act) => {
+                  const isSelected = act._idx === safeSelectedIndex;
+                  return (
+                    <button
+                      key={act.id || act.title}
+                      type="button"
+                      className={`cmd-item ${isSelected ? 'selected' : ''}`}
+                      onClick={() => {
+                        act.onSelect();
+                        onClose();
+                      }}
+                      onMouseEnter={() => setSelectedIndex(act._idx)}
+                    >
+                      {act.icon || <ArrowRight size={15} strokeWidth={1.5} />}
+                      <span style={{ fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {act.title}
+                      </span>
+                      {act.desc && (
+                        <span className="cmd-item-desc" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 230 }}>
+                          {act.desc}
+                        </span>
+                      )}
+                      {act.shortcut && <span className="kbd-shortcut">{act.shortcut}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            ))
           )}
         </div>
 
         <div className="cmd-footer">
-          <span>Navigate with <kbd>↑</kbd> <kbd>↓</kbd></span>
-          <span>Select with <kbd>↵</kbd></span>
+          <span>{visibleActions.length} {visibleActions.length === 1 ? 'result' : 'results'}</span>
+          <span>Use ↑ ↓ to move · Enter to open · / to search</span>
         </div>
       </div>
     </div>,

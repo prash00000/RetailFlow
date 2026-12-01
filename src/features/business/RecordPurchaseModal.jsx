@@ -14,7 +14,6 @@ import {
   ChevronDown,
   ChevronUp,
   Boxes,
-  Sparkles,
   Truck,
   Keyboard
 } from 'lucide-react';
@@ -1097,8 +1096,8 @@ export default function RecordPurchaseModal({
                               Stock: {it.current_stock} {it.unit}
                             </div>
                           ) : it.name.trim() ? (
-                            <div style={{ fontSize: 9.5, color: 'var(--grn)', display: 'inline-flex', alignItems: 'center', gap: 2, fontWeight: 600, marginTop: 1 }}>
-                              <Sparkles size={9} /> New SKU
+                            <div style={{ fontSize: 10, color: 'var(--grn)', display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 500, marginTop: 2 }}>
+                              New SKU
                             </div>
                           ) : null}
                         </td>

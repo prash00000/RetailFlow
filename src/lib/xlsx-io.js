@@ -1,17 +1,14 @@
 /**
- * RetailFlow ERP — Excel (.xlsx / .xls) & Spreadsheet Import/Export Engine
- * Powered by SheetJS (xlsx) with clean column widths, multi-sheet workbooks,
- * and ready-to-fill downloadable templates.
+ * RetailFlow ERP — Excel (.xlsx / .xls), CSV & Backup (.rfbackup / .json) Engine
+ * Powered by SheetJS (xlsx) with leading title-row header detection,
+ * single-entity shortcuts, multi-sheet export, and snapshot serialization.
  */
 
 import * as XLSX from 'xlsx';
-import { generateAllCSVs } from './csv-exporter.js';
-import { parseCSV } from './csv-importer.js';
+import { generateAllCSVs, downloadCSV } from './csv-exporter.js';
+import { parseCSV, cleanHeader, ENTITY_FIELD_SPECS } from './csv-importer.js';
 import { r2 } from '../engine/calc.js';
 
-/**
- * Converts a 2D array (header + rows) into a SheetJS worksheet with auto-fitted widths
- */
 function aoaToFormattedSheet(aoa = []) {
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   const colWidths = [];
@@ -23,6 +20,49 @@ function aoaToFormattedSheet(aoa = []) {
   });
   ws['!cols'] = colWidths.map(wch => ({ wch }));
   return ws;
+}
+
+const KNOWN_HEADER_TERMS = new Set(
+  Object.values(ENTITY_FIELD_SPECS).flat().flatMap(f => f.aliases)
+);
+
+/**
+ * Detects the best header row within the top 10 rows of a sheet so Tally/Busy exports
+ * with title banners in rows 1–3 automatically normalize cleanly.
+ */
+export function findBestHeaderRowIndex(rawRows = []) {
+  const limit = Math.min(rawRows.length, 10);
+  let bestIdx = 0;
+  let bestScore = -1;
+
+  for (let i = 0; i < limit; i++) {
+    const row = rawRows[i] || [];
+    const nonEmpty = row.filter(c => String(c ?? '').trim() !== '');
+    if (nonEmpty.length < 2) continue;
+
+    let aliasHits = 0;
+    nonEmpty.forEach(cell => {
+      const cleaned = cleanHeader(cell);
+      if (!cleaned) return;
+      if (KNOWN_HEADER_TERMS.has(cleaned) || [...KNOWN_HEADER_TERMS].some(t => t.length >= 4 && cleaned.includes(t))) {
+        aliasHits++;
+      }
+    });
+
+    const score = aliasHits * 10 + nonEmpty.length;
+    if (aliasHits > 0 && score > bestScore) {
+      bestScore = score;
+      bestIdx = i;
+    }
+  }
+
+  return bestIdx;
+}
+
+function trimToHeaderRow(rows = []) {
+  if (!rows || rows.length < 2) return rows;
+  const headerIdx = findBestHeaderRowIndex(rows);
+  return headerIdx > 0 ? rows.slice(headerIdx) : rows;
 }
 
 /**
@@ -131,7 +171,6 @@ export function exportAllToXLSX(store) {
     XLSX.utils.book_append_sheet(wb, ws, tabName);
   });
 
-  // Add detailed Purchase Line Items tab for 1:1 Excel round-trip re-import
   const purItemsAOA = buildPurchaseLineItemsAOA(store.purchases || []);
   XLSX.utils.book_append_sheet(wb, aoaToFormattedSheet(purItemsAOA), 'Purchase Line Items');
 
@@ -156,17 +195,112 @@ export function downloadSingleSheetXLSX(filenameBase, csvContent, sheetName = 'S
 }
 
 /**
- * Parses an uploaded .xlsx, .xls, or .csv File into normalized 2D string rows per sheet
+ * Exports one specific module ledger directly from any tab as .xlsx or .csv
+ */
+export function exportSingleEntity(store, entityKey = 'inventory', format = 'xlsx') {
+  const entityToSheetId = {
+    inventory: 'inventory_stock',
+    customers: 'customers',
+    suppliers: 'suppliers',
+    shop_expenses: 'shop_expenses',
+    personal_expenses: 'personal_expenses',
+    sales_invoices: 'sales_invoices',
+    purchases_summary: 'purchases',
+  };
+
+  if (entityKey === 'purchases') {
+    const aoa = buildPurchaseLineItemsAOA(store.purchases || []);
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const base = `purchase_line_items_${dateStr}`;
+    if (format === 'csv') {
+      const csvText = '\uFEFF' + aoa.map(r => r.map(c => {
+        const s = String(c ?? '');
+        return (s.includes(',') || s.includes('"') || s.includes('\n')) ? `"${s.replace(/"/g, '""')}"` : s;
+      }).join(',')).join('\r\n');
+      downloadCSV(`${base}.csv`, csvText);
+      return { filename: `${base}.csv`, count: Math.max(0, aoa.length - 1) };
+    }
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, aoaToFormattedSheet(aoa), 'Purchase Line Items');
+    XLSX.writeFile(wb, `${base}.xlsx`);
+    return { filename: `${base}.xlsx`, count: Math.max(0, aoa.length - 1) };
+  }
+
+  const all = generateAllCSVs(store);
+  const sheetId = entityToSheetId[entityKey] || entityKey;
+  const target = all.find(s => s.id === sheetId);
+  if (!target) {
+    throw new Error(`Unknown export sheet: ${entityKey}`);
+  }
+  if (format === 'csv') {
+    downloadCSV(target.filename, target.content);
+    return { filename: target.filename, count: target.count };
+  }
+  const outName = downloadSingleSheetXLSX(target.filename, target.content, target.title);
+  return { filename: outName, count: target.count };
+}
+
+/**
+ * Serializes & downloads full store JSON backup (.rfbackup)
+ */
+export function downloadStoreBackupFile(snapshot) {
+  const dateStr = new Date().toISOString().slice(0, 10);
+  const firmSlug = (snapshot?.firm_name || 'RetailFlow').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 24);
+  const filename = `${firmSlug}_Backup_${dateStr}.rfbackup`;
+  const jsonText = JSON.stringify(snapshot, null, 2);
+  const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return { filename };
+}
+
+/**
+ * Parses an uploaded .xlsx, .xls, .csv, .rfbackup, or .json File cleanly
  */
 export async function parseSpreadsheetFile(file) {
   if (!file) throw new Error('No file provided');
   const name = (file.name || '').toLowerCase();
 
+  if (name.endsWith('.rfbackup') || name.endsWith('.json')) {
+    const raw = await file.text();
+    const parsed = JSON.parse(raw);
+    const data = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+    if (!data || typeof data !== 'object') {
+      throw new Error('Invalid RetailFlow backup JSON file');
+    }
+    const counts = {
+      customers: Array.isArray(data.customers) ? data.customers.length : 0,
+      vendors: Array.isArray(data.vendors) ? data.vendors.length : 0,
+      inventory: Array.isArray(data.inventory) ? data.inventory.length : 0,
+      invoices: Array.isArray(data.invoices) ? data.invoices.length : 0,
+      purchases: Array.isArray(data.purchases) ? data.purchases.length : 0,
+      expenses: Array.isArray(data.expenses) ? data.expenses.length : 0,
+      personal_expenses: Array.isArray(data.personal_expenses) ? data.personal_expenses.length : 0,
+    };
+    return {
+      format: 'backup',
+      filename: file.name,
+      snapshot: parsed,
+      summary: {
+        firmName: data.firm?.firm_name || parsed?.firm_name || 'RetailFlow Store',
+        exportedAt: parsed?.exported_at || null,
+        counts,
+      }
+    };
+  }
+
   if (name.endsWith('.csv') || name.endsWith('.txt')) {
     const text = await file.text();
-    const rows = parseCSV(text);
+    const rows = trimToHeaderRow(parseCSV(text));
     return {
       format: 'csv',
+      filename: file.name,
       sheetNames: ['Sheet1'],
       sheets: { Sheet1: rows },
       primaryRows: rows
@@ -184,12 +318,13 @@ export async function parseSpreadsheetFile(file) {
     const cleaned = rawRows
       .map(r => (r || []).map(cell => String(cell ?? '').trim()))
       .filter(r => r.some(c => c !== ''));
-    sheets[sName] = cleaned;
+    sheets[sName] = trimToHeaderRow(cleaned);
   });
 
   const firstNonEmpty = sheetNames.find(n => (sheets[n] || []).length >= 2) || sheetNames[0];
   return {
     format: 'xlsx',
+    filename: file.name,
     sheetNames,
     sheets,
     primaryRows: sheets[firstNonEmpty] || []
@@ -253,4 +388,14 @@ export function downloadImportTemplateXLSX(entityType = 'inventory') {
   XLSX.utils.book_append_sheet(wb, aoaToFormattedSheet(tpl.aoa), tpl.sheetName);
   XLSX.writeFile(wb, tpl.filename);
   return tpl.filename;
+}
+
+export function downloadAllTemplatesWorkbookXLSX() {
+  const wb = XLSX.utils.book_new();
+  Object.values(IMPORT_TEMPLATES).forEach(tpl => {
+    XLSX.utils.book_append_sheet(wb, aoaToFormattedSheet(tpl.aoa), tpl.sheetName.slice(0, 31));
+  });
+  const filename = 'RetailFlow_All_Templates.xlsx';
+  XLSX.writeFile(wb, filename);
+  return filename;
 }
